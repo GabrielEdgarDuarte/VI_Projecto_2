@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>O cabaz português</title>
+
+  <!-- Biblioteca D3 (versão 7), carregada a partir de um CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <!-- ===================== CAPA ===================== -->
+  <section class="hero">
+    <h1>O cabaz <span>português</span></h1>
+    <div class="sub">Os portugueses consomem mais, ou o consumo apenas ficou mais caro?</div>
+    <div class="small">Uma análise de dados de 1995 a 2025</div>
+    <div class="go">Deslize para esvaziar a carteira <i>↓</i></div>
+  </section>
+
+  <!-- ===================== CAPÍTULO 1: barras ===================== -->
+  <section class="chap" data-grafico="barras">
+    <div class="stage">
+      <div class="k">1 · O total</div>
+      <h2>Gastamos três vezes e meia mais do que em 1995</h2>
+      <p>
+        Consumo das famílias em <b>milhões de euros</b>:
+        <b style="color:var(--tot)">total</b> (linha),
+        <b style="color:var(--nd)">não duradouros</b> e
+        <b style="color:var(--du)">duradouros</b>.
+        Clique numa cor para isolar.
+      </p>
+      <div class="yr" id="ano-barras"></div>
+      <svg id="svg-barras"></svg>
+    </div>
+  </section>
+
+  <!-- ===================== CAPÍTULO 2: bolhas ===================== -->
+  <section class="chap" data-grafico="bolhas">
+    <div class="stage">
+      <div class="k">2 · O cabaz por dentro</div>
+      <h2>Em que gastamos o dinheiro</h2>
+      <p id="detalhe-bolhas"></p>
+      <div class="yr" id="ano-bolhas"></div>
+      <svg id="svg-bolhas"></svg>
+    </div>
+  </section>
+
+  <!-- ===================== CAPÍTULO 3: área empilhada ===================== -->
+  <section class="chap" data-grafico="area">
+    <div class="stage">
+      <div class="k">3 · Duas quebras</div>
+      <h2>Crises que esvaziaram a carteira</h2>
+      <p id="detalhe-area"></p>
+      <div class="yr" id="ano-area"></div>
+      <svg id="svg-area"></svg>
+    </div>
+  </section>
+
+  <!-- ===================== CAPÍTULO 4: linha ===================== -->
+  <section class="chap" data-grafico="linha">
+    <div class="stage">
+      <div class="k">4 · O salário</div>
+      <h2>E o salário mínimo acompanhou?</h2>
+      <p id="comparacao"></p>
+      <div class="yr" id="ano-linha"></div>
+      <svg id="svg-linha"></svg>
+    </div>
+  </section>
+
+  <footer>
+    Fonte: PORDATA / INE (Contas Nacionais Anuais, Base 2021) e DGERT/MTSSS.
+    Valores em milhões de euros, a preços correntes (sem ajuste à inflação).
+    Em 2025 não existe discriminação por categoria: os gráficos 2 e 3 terminam em 2024.
+  </footer>
+
+  <div id="tip"></div>
+
+  <!-- Código dos gráficos (D3). Fica no fim do <body> para que
+       todos os elementos acima já existam quando o script corre. -->
+  <script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+/* =========================================================
+       CORES DO PROJETO
+       Definidas só aqui. O JavaScript lê estas variáveis,
+       por isso basta mudar uma cor neste sítio.
+       ========================================================= */
+    :root {
+      --tot: #45AF0F;   /* total (verde)            */
+      --nd:  #FF0ABE;   /* não duradouros (rosa)    */
+      --du:  #FFBE0A;   /* duradouros (amarelo)     */
+      --neu: #BABABA;   /* neutro (eixos, ano)      */
+      --txt: #505050;   /* texto normal             */
+      --ttl: #212121;   /* títulos e destaques      */
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #fff;
+      color: var(--txt);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* ---------- Capa (primeiro ecrã) ---------- */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 6vw;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(3.2rem, 11vw, 8rem);
+      line-height: 0.95;
+      color: var(--ttl);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .hero h1 span {
+      color: var(--tot);
+    }
+
+    .hero .sub {
+      font-size: clamp(1.2rem, 2.8vw, 2rem);
+      color: var(--ttl);
+      margin: 1.2rem 0 0.6rem;
+      max-width: 30ch;
+      font-weight: 600;
+    }
+
+    .hero .small {
+      font-size: 0.85rem;
+      color: var(--txt);
+      margin: 0 0 4rem;
+    }
+
+    .hero .go {
+      font-size: clamp(1.5rem, 3.4vw, 2.4rem);
+      font-weight: 700;
+      color: var(--ttl);
+    }
+
+    /* seta "↓" a saltar */
+    .hero .go i {
+      display: inline-block;
+      color: var(--tot);
+      font-style: normal;
+      animation: saltar 1.4s infinite;
+    }
+
+    @keyframes saltar {
+      50% { transform: translateY(10px); }
+    }
+
+    /* ---------- Capítulos com scroll ----------
+       Cada capítulo é muito alto (380vh). Lá dentro, o "palco" fica
+       preso ao ecrã (position: sticky) enquanto o utilizador faz scroll.
+       O JavaScript transforma esse scroll num ano. */
+    .chap {
+      height: 380vh;
+      position: relative;
+    }
+
+    .stage {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 5vw 10px;
+    }
+
+    /* pequeno rótulo por cima do título ("1 · O total") */
+    .k {
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--txt);
+    }
+
+    .stage h2 {
+      margin: 2px 0 4px;
+      font-size: clamp(1.3rem, 3vw, 2rem);
+      color: var(--ttl);
+      line-height: 1.1;
+    }
+
+    .stage p {
+      margin: 0;
+      max-width: 70ch;
+      font-size: 0.95rem;
+      min-height: 2.9em;
+    }
+
+    .stage p b {
+      color: var(--ttl);
+    }
+
+    /* ano grande, cinzento, no canto superior direito */
+    .yr {
+      position: absolute;
+      right: 5vw;
+      top: 14px;
+      font-size: clamp(2.5rem, 7vw, 5rem);
+      font-weight: 800;
+      color: var(--neu);
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* o SVG ocupa todo o espaço que sobra no palco */
+    svg {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      margin-top: 6px;
+    }
+
+    svg text {
+      font-family: inherit;
+    }
+
+    /* ---------- Tooltip ---------- */
+    #tip {
+      position: fixed;
+      pointer-events: none;
+      background: var(--ttl);
+      color: #fff;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      opacity: 0;
+      max-width: 260px;
+      z-index: 9;
+      line-height: 1.35;
+    }
+
+    footer {
+      padding: 4vw 5vw;
+      font-size: 0.8rem;
+      color: var(--txt);
+    }
