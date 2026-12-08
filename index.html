@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>O cabaz português</title>
+
+  <!-- Tipografia do projeto: Krona One (títulos) e Kufam (textos) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Krona+One&family=Kufam:wght@400;700;900&display=swap" rel="stylesheet">
+
+  <!-- Biblioteca D3 (versão 7) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="carregando">
+
+  <!-- Ecrã de carregamento (animação Lottie) -->
+  <div id="loader"><canvas id="lottie-loader"></canvas></div>
+
+  <!-- Régua do tempo: fixa no topo, acompanha o scroll dos gráficos temporais -->
+  <div id="barra-tempo" aria-hidden="true">
+    <span class="ini">1995</span>
+    <div class="trilho"><i class="marca"></i></div>
+    <div class="barra-direita">
+      <span class="num">1995</span>
+      <div class="consumo-hint">
+        <span class="rotulo">Consumo</span>
+        <button class="gatilho" type="button" aria-label="Ver a lista de bens não duradouros e duradouros"><span class="triangulo"></span></button>
+        <div class="popover" role="tooltip">
+          <div class="total">total</div>
+          <div class="col nd"><h3>não duradouros</h3><ul id="lista-nd"></ul></div>
+          <div class="col du"><h3>duradouros</h3><ul id="lista-du"></ul></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== CAPA ===================== -->
+  <section class="hero">
+    <div class="faixa">
+      <span>made by fernanda nobre &amp; gabriel duarte<br>[2026]</span>
+      <span class="analise">Uma análise de 1995 a 2025</span>
+    </div>
+    <div class="hero-corpo">
+      <div>
+        <h1>O cabaz<br><span class="v">por</span><span class="m">tugu</span><span class="e">e<b></b></span><span class="s">s</span></h1>
+        <p class="sub">Os portugueses consomem mais, ou o consumo apenas ficou mais caro?</p>
+      </div>
+      <canvas id="lottie-hero" aria-hidden="true"></canvas>
+    </div>
+    <div class="go"><span class="txt">Deslize para esvaziar a carteira</span> <span class="chev"></span></div>
+  </section>
+
+  <!-- ===================== ABERTURA (aparece quando o utilizador começa a deslizar) ===================== -->
+  <section class="abertura">
+    <p>Analise como o custo de vida têm evoluído em três décadas.</p>
+    <p>Passe o cursor sobre o <b>Consumo</b> para visualizar as definições dos dados.</p>
+    <p>Clique nos dados em que queria saber mais detalhes para visualizar as informações.</p>
+  </section>
+
+  <!-- ===================== GASTAMOS TRÊS VEZES E MEIA ===================== -->
+  <section class="intro">
+    <h2>Gastamos três vezes e meia mais do que em 1995</h2>
+  </section>
+
+  <!-- ===================== VOLUME: 1995 · 2x · 2025 · 3x ===================== -->
+  <section class="vol" id="volume"><div class="stage">
+    <div class="lado"><p class="aux">Em 1995, as famílias portuguesas gastaram cerca de 58 mil milhões de euros em consumo; 
+      em 2025, o valor ronda os 205 mil milhões, ou seja, quase três vezes e meia mais. Será que os portugueses passaram mesmo a 
+      consumir mais, ou o consumo apenas ficou mais caro? Esta análise percorre três décadas de dados do PORDATA e do INE, 
+      separando o consumo em bens duradouros e não duradouros e em 13 tipos de bens e serviços, e compara-o com o salário mínimo nacional, 
+      que passou de 259 € para 870 € no mesmo período. 
+      <br><br>A hipótese de partida é que o aumento resulta mais da subida dos preços e dos rendimentos 
+      do que de um aumento real das quantidades consumidas, com a crise financeira de 2008 e a pandemia de 2020 como momentos de rutura. 
+      Como os valores estão a preços correntes, sem ajuste à inflação, os dados não permitem fechar a resposta; servem -por enquanto- para mostrar para 
+      onde foi o dinheiro e como o cabaz mudou. 
+    <br>*Essa visualização é passível de atualização com dados mais recentes. </p></div>
+    <div class="grafico"><div class="caixas" id="caixas"></div></div>
+  </div></section>
+
+  <!-- ===================== GERAL (barras) / DETALHADO (área empilhada) ===================== -->
+  <section class="chap" data-grafico="barras area"><div class="stage" data-modo="geral">
+    <div class="lado">
+      <div class="seletor" role="group" aria-label="Tipo de visualização">
+        <button type="button" data-modo="geral" aria-pressed="true">Geral</button>
+        <button type="button" data-modo="detalhado" aria-pressed="false">Detalhado</button>
+      </div>
+      <!-- Legenda única (mesmo tamanho nas duas vistas); no Detalhado o item "Total" fica oculto -->
+      <div class="legenda" role="group" aria-label="Legenda">
+        <button type="button" class="item" data-serie="total"><i style="background:var(--tot)"></i>Total</button>
+        <button type="button" class="item" data-serie="naoDuradouros"><i style="background:var(--nd)"></i>Não duradouros</button>
+        <button type="button" class="item" data-serie="duradouros"><i style="background:var(--du)"></i>Duradouros</button>
+      </div>
+      <p id="detalhe-area" class="so-detalhado"></p>
+      <p class="aux">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p>
+      <div id="quadrante-consumo" class="quadrante-detalhe" aria-live="polite"></div>
+    </div>
+    <div class="grafico com-texto">
+      <p class="texto-grafico">Consumo das famílias em <b>milhões de euros</b>:
+         <b style="color:var(--tot)">total</b> (linha),
+         <b style="color:var(--nd)">não duradouros</b> e
+         <b style="color:var(--du)">duradouros</b>. Clique numa cor para isolar.</p>
+      <div class="yr" id="ano-barras"></div>
+      <svg id="svg-barras"></svg>
+      <svg id="svg-area"></svg>
+    </div>
+  </div></section>
+
+  <!-- ===================== EM QUE GASTAMOS O DINHEIRO? (bolhas) ===================== -->
+  <section class="chap" data-grafico="bolhas"><div class="stage">
+    <div class="lado">
+      <h2>Em que gastamos o dinheiro?</h2>
+      <p id="detalhe-bolhas"></p>
+      <p class="aux">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p>
+      <div id="quadrante-bolhas" class="quadrante-detalhe" aria-live="polite"></div>
+    </div>
+    <div class="grafico">
+      <div class="yr" id="ano-bolhas"></div>
+      <svg id="svg-bolhas"></svg>
+    </div>
+  </div></section>
+
+<!-- ===================== CONEXÃO + HEATMAP IDF 2022 (EURO) ===================== -->
+  <section class="idf-heatmap-sec" id="idf-2022" aria-labelledby="titulo-idf-2022">
+    <div class="idf-cabecalho">
+      <p class="idf-conexao">Como são distribuídos esses custos, com mais detalhes?</p>
+      <div class="idf-titulo-linha">
+        <h2 id="titulo-idf-2022">Despesa por agregado — Despesa total anual média por subclasse</h2>
+        <span class="badge-ano-2022" title="Ano de referência em destaque">Ano 2022 · IDF 2022/2023</span>
+      </div>
+      <div class="idf-controles">
+        <div class="idf-filtros" role="group" aria-label="Nível de detalhe COICOP em euros">
+          <button type="button" data-nivel="subclasses" aria-pressed="true">Principais subclasses (€)</button>
+          <button type="button" data-nivel="grupos" aria-pressed="false">Grupos COICOP (€)</button>
+          <button type="button" data-nivel="divisoes" aria-pressed="false">13 Divisões (€)</button>
+        </div>
+        <div id="idf-resumo-2022" class="idf-resumo-2022" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="idf-palco-full">
+      <svg id="svg-heatmap-idf2022" role="img" aria-label="Mapa de calor em euros da despesa anual média por agregado em 2022"></svg>
+    </div>
+  </section>
+
+  <!-- ===================== SALÁRIO MÍNIMO ===================== -->
+  <section class="chap" data-grafico="linha"><div class="stage">
+    <div class="lado">
+      <h2>E o salário mínimo acompanhou?</h2>
+      <p class="aux">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p>
+      <div id="quadrante-salario" class="quadrante-detalhe" aria-live="polite"></div>
+    </div>
+    <div class="grafico">
+      <div class="yr" id="ano-linha"></div>
+      <svg id="svg-linha"></svg>
+    </div>
+  </div></section>
+
+  <footer>
+    Fonte: PORDATA / INE (Contas Nacionais Anuais, Base 2021) e DGERT/MTSSS.
+    Valores em milhões de euros, a preços correntes (sem ajuste à inflação).
+  </footer>
+
+  <div id="tip"></div>
+
+  <script src="main.js"></script>
+  <script src="layout.js"></script>
+</body>
+</html>
