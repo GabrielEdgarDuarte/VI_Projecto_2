@@ -776,7 +776,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
 
   /* =====================================================================
      9) TREEMAP IDF 2022 (D3.js v7) — ÁREA PROPORCIONAL À DESPESA (€)
-        9.1 limpeza dos dados · 9.2 hierarquia · 9.3 desenho · 9.4 botões
+        9.1 limpeza dos dados · 9.2 hierarquia · 9.3 desenho · 9.4 lista de categorias
      ===================================================================== */
   function criarTreemapIDF2022() {
     const svgEl = document.getElementById("svg-heatmap-idf2022");
@@ -852,6 +852,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         codigo,
         nivel,
         divisao: codigo.slice(0, 2),
+        grupo: codigo.split(".").slice(0, 2).join("."),   // ex.: 01.1.1.3 → 01.1
         designacao,
         eur,
         pct
@@ -885,44 +886,103 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         || cod;
     };
 
-    // Mesma lógica de cor do resto do site: divisões 01–05 rosa (não duradouros), 06–13 amarelo (duradouros)
-    const corDivisao = cod => corDaCategoria(categorias[+cod - 1]) || CORES.neutro;
-    const clarear = cor => d3.interpolateRgb(cor, "#ffffff")(0.35);
+    // Mesma lógica de cor do resto do site: divisões 01–05 rosa (não duradouros), 06–13 amarelo (duradouros),
+    // um pouco escurecida para os tons mais claros não se confundirem com o fundo
+    const ESCURECER = 0.4;
+    const corDivisao = cod =>
+      d3.color(corDaCategoria(categorias[+cod - 1]) || CORES.neutro).darker(ESCURECER).formatHex();
+    const clarear = cor => d3.interpolateRgb(cor, "#ffffff")(0.25);
     const pctDe = d => d.pct != null ? d.pct : d.eur / totalAgregado * 100;
 
-    function construirArvore(nivel) {
-      if (nivel === "divisoes") return { children: divisoes.map(d => ({ ...d })) };
+    // Acrescenta um bloco "Não discriminado" quando os filhos não somam o valor do pai
+    // (valores confidenciais / arredondamentos)
+    function juntarResto(pai, filhos) {
+      const resto = pai.eur - d3.sum(filhos, f => f.eur);
 
-      const alvo = nivel === "grupos" ? 2 : 4;
+      if (resto >= RESTO_MINIMO) {
+        filhos.push({
+          codigo: pai.codigo + ".*",
+          nivel: pai.nivel + 1,
+          divisao: pai.divisao,
+          grupo: pai.nivel === 2 ? pai.codigo : pai.codigo + ".*",
+          designacao: "Não discriminado (valores confidenciais ou arredondamentos)",
+          eur: resto,
+          pct: null,
+          residual: true
+        });
+      }
 
+      return filhos;
+    }
+
+    const TODAS = "todas";
+
+    // "Todas as categorias": as 13 divisões e, dentro de cada uma, as suas subclasses
+    function construirArvoreTodas() {
       return {
-        children: divisoes.map(div => {
-          const filhos = registos
-            .filter(r => r.nivel === alvo && r.divisao === div.codigo)
+        children: divisoes.map(divisao => {
+          const subclasses = registos
+            .filter(r => r.nivel === 4 && r.divisao === divisao.codigo)
             .map(r => ({ ...r }));
 
-          // valores confidenciais / arredondamentos
-          const resto = div.eur - d3.sum(filhos, f => f.eur);
-
-          if (resto >= RESTO_MINIMO) {
-            filhos.push({
-              codigo: div.codigo + ".*",
-              nivel: alvo,
-              divisao: div.codigo,
-              designacao: "Não discriminado (valores confidenciais ou arredondamentos)",
-              eur: resto,
-              pct: null,
-              residual: true
-            });
-          }
-
-          return { ...div, children: filhos };
+          return { ...divisao, children: juntarResto(divisao, subclasses) };
         })
       };
     }
 
-    let nivelAtivo = "subclasses";
+    // Árvore de uma categoria: os seus grupos e, dentro de cada grupo, as subclasses
+    function construirArvore(codigoDivisao) {
+      if (codigoDivisao === TODAS) return construirArvoreTodas();
+
+      const divisao = divisoes.find(d => d.codigo === codigoDivisao);
+
+      const grupos = registos
+        .filter(r => r.nivel === 2 && r.divisao === codigoDivisao)
+        .map(grupo => {
+          const subclasses = registos
+            .filter(r => r.nivel === 4 && r.grupo === grupo.codigo)
+            .map(r => ({ ...r }));
+
+          return subclasses.length > 0
+            ? { ...grupo, children: juntarResto(grupo, subclasses) }
+            : { ...grupo };
+        });
+
+      return { ...divisao, children: juntarResto(divisao, grupos) };
+    }
+
+    // Categoria escolhida na lista (começa em "Todas as categorias")
+    let divisaoAtiva = TODAS;
     let itemFixado = null;
+
+    // O treemap só se "constrói" quando o utilizador chega a ele (ver o fim desta função)
+    let jaVisto = false;
+
+    // Animação "construir uma parede": os blocos aparecem um a um, do maior para o menor
+    const CONSTRUCAO_PASSO_MAX = 15;     // ms entre blocos
+    const CONSTRUCAO_TOTAL_MAX = 1200;   // ms até começar o último bloco, por muitos que sejam
+    const CONSTRUCAO_DURACAO = 260;      // ms que cada bloco demora a "assentar"
+    const CONSTRUCAO_QUEDA = 10;         // px que cada bloco cai até ao seu lugar
+
+    function construirParede(nos) {
+      // A área de uma faixa é sempre maior que a dos blocos lá dentro, por isso aparece antes deles
+      const ordem = nos.data()
+        .slice()
+        .sort((a, b) => b.value - a.value);
+
+      const posicao = new Map(ordem.map((d, i) => [d, i]));
+      const passo = Math.min(CONSTRUCAO_PASSO_MAX, CONSTRUCAO_TOTAL_MAX / ordem.length);
+
+      nos
+        .style("opacity", 0)
+        .attr("transform", d => `translate(${d.x0}, ${d.y0 - CONSTRUCAO_QUEDA})`)
+        .transition()
+          .delay(d => posicao.get(d) * passo)
+          .duration(CONSTRUCAO_DURACAO)
+          .ease(d3.easeCubicOut)
+          .style("opacity", 1)
+          .attr("transform", d => `translate(${d.x0}, ${d.y0})`);
+    }
 
     /* ---------- 9.3 DESENHO ---------- */
     function quebrar(texto, max, nMax) {
@@ -949,6 +1009,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
     const pertence = d =>
       !itemFixado
       || itemFixado.codigo === d.data.codigo
+      || itemFixado.codigo === d.data.grupo && itemFixado.nivel === 2
       || itemFixado.codigo === d.data.divisao && itemFixado.nivel === 1;
 
     function atualizarResumo(raiz) {
@@ -967,8 +1028,16 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         .filter(d => !d.data.residual)
         .sort((a, b) => d3.descending(a.data.eur, b.data.eur))[0]?.data;
 
+      const divisao = raiz.data;
+
+      const inicio = divisaoAtiva === TODAS
+        ? `<b>Todas as categorias</b>: <b>${formatarEuroUnid(totalAgregado)}</b>/ano por agregado`
+        : `<b>${nomeDivisao(divisao.codigo)}</b>: <b>${formatarEuroUnid(divisao.eur)}</b>/ano (${
+            formatoPT.format(".1f")(pctDe(divisao))
+          } % do total de ${formatarEuroUnid(totalAgregado)})`;
+
       resumoEl.innerHTML =
-        `Ano <b>2022</b> em destaque · Total médio/agregado: <b>${formatarEuroUnid(totalAgregado)}</b>` +
+        inicio +
         (maior
           ? ` · Maior rubrica: <b>${maior.designacao}</b> (${
               formatarEuroUnid(maior.eur)
@@ -978,14 +1047,14 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
 
     function renderizar(animar) {
       const svg = d3.select(svgEl);
-      const largura = Math.max(320, svgEl.clientWidth || window.innerWidth * 0.97);
+      // O tamanho vem da coluna do gráfico no palco (definida no CSS)
+      const largura = Math.max(320, svgEl.clientWidth || window.innerWidth * 0.6);
+      const altura = Math.max(360, svgEl.clientHeight || window.innerHeight * 0.7);
       const estreito = largura < 760;
-      const margem = { topo: 34, fundo: estreito ? 84 : 44 };
-      const alturaArea = estreito ? 640 : Math.max(520, Math.min(720, Math.round(largura * 0.46)));
-      const altura = margem.topo + alturaArea + margem.fundo;
-      const aninhado = nivelAtivo !== "divisoes";
+      const margem = { topo: 34, fundo: estreito ? 60 : 44 };
+      const alturaArea = altura - margem.topo - margem.fundo;
 
-      const raiz = d3.hierarchy(construirArvore(nivelAtivo))
+      const raiz = d3.hierarchy(construirArvore(divisaoAtiva))
         .sum(d => d.children ? 0 : d.eur)
         .sort((a, b) => b.value - a.value);
 
@@ -1001,9 +1070,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
 
       atualizarResumo(raiz);
 
-      svg.attr("viewBox", `0 0 ${largura} ${altura}`)
-        .attr("width", "100%")
-        .style("height", `${altura}px`);
+      svg.attr("viewBox", `0 0 ${largura} ${altura}`);
 
       svg.selectAll("*").remove();
 
@@ -1075,8 +1142,9 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
             : 1)
           .attr("opacity", pertence(d) ? 1 : 0.3);
 
-        // cabeçalho da divisão
+        // cabeçalho da categoria ("Todas") ou do grupo (uma categoria)
         if (ehBanda) {
+          const titulo = d.data.nivel === 1 ? nomeDivisao(d.data.codigo) : d.data.designacao;
           const max = Math.floor((w - 10) / 6.4);
 
           if (max >= 4) {
@@ -1088,7 +1156,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
               .attr("font-weight", 900)
               .attr("opacity", pertence(d) ? 1 : 0.3)
               .text(quebrar(
-                `${nomeDivisao(d.data.codigo)} · ${formatarEuroUnid(d.data.eur)}`,
+                `${titulo} · ${formatarEuroUnid(d.data.eur)}`,
                 max,
                 1
               )[0]);
@@ -1096,8 +1164,8 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
           return;
         }
 
-        const grande = !aninhado;
-        const tam = grande ? 13 : 11;
+        // em "Todas" as células são mais pequenas, por isso o texto também
+        const tam = divisaoAtiva === TODAS ? 11 : 12;
         const lh = tam * 1.25;
         const maxChars = Math.floor((w - 12) / (tam * 0.56));
         const cabem = Math.floor((h - 8) / lh);
@@ -1105,13 +1173,12 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         // célula pequena: só tooltip
         if (cabem < 1 || maxChars < 4) return;
 
-        const nome = d.depth === 1 ? nomeDivisao(d.data.codigo) : d.data.designacao;
         const comValor = cabem >= 2;
 
         const linhas = quebrar(
-          nome,
+          d.data.designacao,
           maxChars,
-          Math.min(cabem - (comValor ? 1 : 0), grande ? 3 : 2)
+          Math.min(cabem - (comValor ? 1 : 0), 3)
         );
 
         const txt = g.append("g").attr("opacity", pertence(d) ? 1 : 0.3);
@@ -1135,9 +1202,11 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         }
       });
 
-      if (animar) {
+      if (!jaVisto) {
+        // ainda escondido: espera que o utilizador faça scroll até ao treemap
         nos.style("opacity", 0);
-        suave(nos).style("opacity", 1);
+      } else if (animar) {
+        construirParede(nos);
       }
 
       svg.on("click", () => {
@@ -1147,13 +1216,20 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         }
       });
 
-      /* legenda de cores (a mesma lógica das bolhas e das barras) */
-      const itens = [
-        { cor: CORES.naoDuradouros, texto: "Não duradouros (divisões 01–05)" },
-        { cor: CORES.duradouros,    texto: "Duradouros (divisões 06–13)" }
-      ];
+      /* legenda: cores das categorias (a mesma lógica das bolhas e das barras) */
+      const itens = divisaoAtiva === TODAS
+        ? [
+            { cor: corDivisao("01"), texto: "Não duradouros (divisões 01–05)" },
+            { cor: corDivisao("06"), texto: "Duradouros (divisões 06–13)" }
+          ]
+        : [
+            {
+              cor: corDivisao(divisaoAtiva),
+              texto: `${nomeDivisao(divisaoAtiva)} · ${nomeDoGrupo(categorias[+divisaoAtiva - 1])}`
+            }
+          ];
 
-      if (aninhado && raiz.leaves().some(d => d.data.residual)) {
+      if (raiz.leaves().some(d => d.data.residual)) {
         itens.push({ cor: "#dcdcd6", texto: "Não discriminado" });
       }
 
@@ -1191,22 +1267,45 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
       renderizar(false);
     }
 
-    /* ---------- 9.4 BOTÕES DE NÍVEL ---------- */
-    document.querySelectorAll(".idf-filtros button").forEach(btn => {
-      btn.addEventListener("click", () => {
-        nivelAtivo = btn.dataset.nivel;
-        itemFixado = null;
+    /* ---------- 9.4 LISTA DE CATEGORIAS ---------- */
+    const listaCategorias = d3.select("#idf-categoria");
 
-        document.querySelectorAll(".idf-filtros button").forEach(b => {
-          b.setAttribute("aria-pressed", String(b === btn));
-        });
+    // Primeira opção: "Todas as categorias"; depois as 13 divisões
+    const opcoes = [
+      { codigo: TODAS, texto: `Todas as categorias · ${formatarEuroUnid(totalAgregado)}` },
+      ...divisoes.map(d => ({
+        codigo: d.codigo,
+        texto: `${nomeDivisao(d.codigo)} · ${formatarEuroUnid(d.eur)}`
+      }))
+    ];
 
-        renderizar(true);
-      });
+    listaCategorias.selectAll("option")
+      .data(opcoes)
+      .join("option")
+        .attr("value", d => d.codigo)
+        .text(d => d.texto);
+
+    listaCategorias.property("value", divisaoAtiva);
+
+    listaCategorias.on("change", evento => {
+      divisaoAtiva = evento.target.value;
+      itemFixado = null;
+      renderizar(true);
     });
 
     renderizar(true);
     window.addEventListener("resize", () => renderizar(false));
+
+    // Constrói a parede na primeira vez que o treemap aparece no ecrã
+    const observador = new IntersectionObserver(entradas => {
+      if (!entradas[0].isIntersecting) return;
+
+      jaVisto = true;
+      observador.disconnect();
+      renderizar(true);
+    }, { threshold: 0.3 });
+
+    observador.observe(svgEl);
   }
 
 

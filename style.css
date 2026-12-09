@@ -868,44 +868,22 @@ footer {
   padding-top: 0;
 }
 
-/* ---------- Secção IDF 2022 — Heatmap Full-Width (€) ---------- */
+/* ---------- Secção IDF 2022 — Treemap (mesmo palco fixo dos outros gráficos) ---------- */
 .idf-heatmap-sec {
-  width: 100%;
-  margin: 8vh 0 4vh;
-  padding: 24px 0 16px;
-  border-top: 1px solid rgba(33, 33, 33, 0.14);
-  border-bottom: 1px solid rgba(33, 33, 33, 0.14);
-}
-
-.idf-cabecalho {
-  padding: 0 2.5vw 18px;
+  height: 200vh;
+  position: relative;
 }
 
 .idf-conexao {
-  margin: 0 0 10px;
+  margin: 0;
   font-family: var(--titulo-fonte);
   font-size: clamp(.95rem, 1.8vw, 1.35rem);
   line-height: 1.3;
   color: var(--tot);
 }
 
-.idf-titulo-linha {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 20px;
-  margin-bottom: 14px;
-}
-
-.idf-titulo-linha h2 {
-  margin: 0;
-  font-size: clamp(1rem, 2.1vw, 1.55rem);
-  line-height: 1.25;
-  color: var(--ttl);
-}
-
 .badge-ano-2022 {
+  align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -929,59 +907,42 @@ footer {
   background: var(--du);
 }
 
-.idf-controles {
+/* Lista de categorias (dropdown) */
+.idf-escolha {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-}
-
-.idf-filtros {
-  display: inline-flex;
-  flex-wrap: wrap;
-  border: 1.5px solid var(--ttl);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.idf-filtros button {
-  border: 0;
-  background: transparent;
-  color: var(--ttl);
+  flex-direction: column;
+  gap: 6px;
   font-family: var(--titulo-fonte);
   font-size: .72rem;
-  letter-spacing: .04em;
+  letter-spacing: .06em;
   text-transform: uppercase;
-  padding: 8px 16px;
+  color: var(--ttl);
+}
+
+.idf-escolha select {
+  align-self: flex-start;
+  min-width: min(100%, 280px);
+  padding: 9px 40px 9px 16px;
+  border: 1.5px solid var(--ttl);
+  border-radius: 999px;
+  background: var(--fundo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 0h12L6 8z' fill='%2345AF0F'/%3E%3C/svg%3E") no-repeat right 16px center;
+  appearance: none;
+  font: inherit;
+  font-size: .8rem;
+  letter-spacing: .04em;
+  color: var(--ttl);
   cursor: pointer;
-  transition: background .2s, color .2s;
 }
 
-.idf-filtros button[aria-pressed="true"] {
-  background: var(--ttl);
-  color: var(--fundo);
-}
-
-.idf-resumo-2022 {
-  font-size: .88rem;
-  color: var(--txt);
+/* Realce de foco desenhado por dentro da borda: a coluna da esquerda corta o que fica de fora */
+.idf-escolha select:focus,
+.idf-escolha select:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ttl);
 }
 
 .idf-resumo-2022 b {
   color: var(--ttl);
-}
-
-.idf-palco-full {
-  width: 100%;
-  padding: 0 1.5vw;
-}
-
-#svg-heatmap-idf2022 {
-  display: block;
-  width: 100%;
-  height: auto;
-  min-height: 460px;
 }
 
 /* Treemap IDF 2022: células clicáveis, texto não interceptado e foco visível no teclado */

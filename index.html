@@ -124,27 +124,23 @@
   </div></section>
 
 <!-- ===================== CONEXÃO + TREEMAP IDF 2022 (EURO) ===================== -->
-  <section class="idf-heatmap-sec" id="idf-2022" aria-labelledby="titulo-idf-2022">
-    <div class="idf-cabecalho">
+  <section class="idf-heatmap-sec" id="idf-2022" aria-labelledby="titulo-idf-2022"><div class="stage">
+    <div class="lado">
       <p class="idf-conexao">Como são distribuídos esses custos, com mais detalhes?</p>
-      <div class="idf-titulo-linha">
-        <h2 id="titulo-idf-2022">Despesa por agregado — Despesa total anual média por subclasse</h2>
-        <span class="badge-ano-2022" title="Ano de referência em destaque">Ano 2022 · IDF 2022/2023</span>
-      </div>
-      <div class="idf-controles">
-        <div class="idf-filtros" role="group" aria-label="Nível de detalhe COICOP em euros">
-          <button type="button" data-nivel="subclasses" aria-pressed="true">Subclasses (€)</button>
-          <button type="button" data-nivel="grupos" aria-pressed="false">Grupos COICOP (€)</button>
-          <button type="button" data-nivel="divisoes" aria-pressed="false">13 Divisões (€)</button>
-        </div>
-        <div id="idf-resumo-2022" class="idf-resumo-2022" aria-live="polite"></div>
-      </div>
-    </div>
+      <h2 id="titulo-idf-2022">Despesa por agregado — Despesa total anual média por subclasse</h2>
+      <span class="badge-ano-2022" title="Ano de referência em destaque">Ano 2022 · IDF 2022/2023</span>
 
-    <div class="idf-palco-full">
+      <label class="idf-escolha">
+        <span>Categoria</span>
+        <select id="idf-categoria" aria-label="Escolher a categoria de despesa"></select>
+      </label>
+
+      <div id="idf-resumo-2022" class="idf-resumo-2022 quadrante-detalhe" aria-live="polite"></div>
+    </div>
+    <div class="grafico">
       <svg id="svg-heatmap-idf2022" role="img" aria-label="Treemap em euros da despesa anual média por agregado em 2022"></svg>
     </div>
-  </section>
+  </div></section>
 
   <!-- ===================== SALÁRIO MÍNIMO ===================== -->
   <section class="chap" data-grafico="linha"><div class="stage">
