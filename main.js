@@ -2,29 +2,12 @@
    O CABAZ PORTUGUÊS — código dos gráficos (D3.js v7)
    ===================================================================== */
 
-const CAMINHOS_IDF_2022 = [
-  "data/dados_IDF-2022.csv",
-  "data/dados_IDF-2022",
-  "data/IDF2022despesaporagregado.csv"
-];
-
-function carregarCsvIDF2022(caminhos) {
-  let indice = 0;
-  function tentar() {
-    return d3.csv(caminhos[indice]).catch(erro => {
-      indice += 1;
-      if (indice < caminhos.length) return tentar();
-      throw erro;
-    });
-  }
-  return tentar();
-}
-
 Promise.all([
   d3.csv("data/consumo_familias.csv", d3.autoType),
   d3.csv("data/duradouros.csv",       d3.autoType),
   d3.csv("data/salario_minimo.csv",   d3.autoType),
-  carregarCsvIDF2022(CAMINHOS_IDF_2022).catch(erro => {
+  // Lido como linhas (arrays): o cabeçalho tem várias colunas sem nome, que o d3.csv sobreporia
+  d3.text("data/dados_IDF-2022.csv").then(d3.csvParseRows).catch(erro => {
     console.warn("Aviso ao carregar dados_IDF-2022 em data/:", erro);
     return null;
   })
@@ -62,6 +45,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
   };
 
   const LARGURA = 900;
+  const LARGURA_BOLHAS = 500;
   const ALTURA  = 460;
 
   const OPACIDADE_APAGADO       = 0.15;
@@ -140,6 +124,39 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
       .text("milhões de euros");
   }
 
+  const MARCOS = [
+    { ano: 2008, texto: "2008 · Crise financeira" },
+    { ano: 2020, texto: "2020 · Pandemia COVID-19" }
+  ];
+
+  // Desenha as linhas tracejadas dos marcos; devolve um grupo <g> por marco
+  function desenharMarcos(svg, margem, posicaoX) {
+    return MARCOS.map(marco => {
+      const cx = posicaoX(marco.ano);
+      const grupo = svg.append("g");
+
+      grupo.append("line")
+        .attr("x1", cx)
+        .attr("x2", cx)
+        .attr("y1", margem.topo)
+        .attr("y2", ALTURA - margem.fundo)
+        .attr("stroke", CORES.titulo)
+        .attr("stroke-width", 1.5)
+        .attr("stroke-dasharray", "5 4");
+
+      grupo.append("text")
+        .attr("x", cx)
+        .attr("y", margem.topo - 8)
+        .attr("text-anchor", "middle")
+        .attr("fill", CORES.titulo)
+        .attr("font-weight", 700)
+        .attr("font-size", 12)
+        .text(marco.texto);
+
+      return { ano: marco.ano, grupo };
+    });
+  }
+
   function limitar(valor, minimo, maximo) {
     return Math.max(minimo, Math.min(maximo, valor));
   }
@@ -189,7 +206,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
   });
 
   function corDoTextoSobre(corDeFundo) {
-    return d3.hcl(corDeFundo).l > 62 ? CORES.titulo : "#fff";
+    return d3.hcl(corDeFundo).l > 40 ? CORES.titulo : "#fff";
   }
 
   function totalDoAno(linha) {
@@ -226,7 +243,11 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
             <span class="qd-ano">${linha.ano}</span>
           </div>
           <div class="qd-destaque">${formatarEuros(valor)}</div>
-          <div class="qd-meta">${nomeDoGrupo(categoriaSelecionada)} · ${formatarPercent(valor / total)} do consumo total (${formatarEuros(total)}). Clique novamente para limpar.</div>
+          <div class="qd-meta">
+            ${nomeDoGrupo(categoriaSelecionada)} ·
+            ${formatarPercent(valor / total)} do consumo total (${formatarEuros(total)}).
+            Clique novamente para limpar.
+          </div>
         `);
       } else {
         el.style("border-left", `4px solid ${CORES.total}`).html(`
@@ -235,7 +256,10 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
             <span class="qd-ano">${linha.ano}</span>
           </div>
           <div class="qd-destaque">${formatarEuros(total)}</div>
-          <div class="qd-meta">Nenhuma categoria selecionada. Clique numa camada do gráfico para ver os detalhes.</div>
+          <div class="qd-meta">
+            Nenhuma categoria selecionada.
+            Clique numa camada do gráfico para ver os detalhes.
+          </div>
         `);
       }
       return;
@@ -244,7 +268,9 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
     const linhaBarras = dadosDuradouros.find(d => d.ano === ano) || dadosDuradouros.at(-1);
     if (serieSelecionada) {
       const label = serieSelecionada === "naoDuradouros" ? "Não duradouros" : "Duradouros";
-      const val   = serieSelecionada === "naoDuradouros" ? linhaBarras.nao_duradouros : linhaBarras.duradouros;
+      const val   = serieSelecionada === "naoDuradouros"
+        ? linhaBarras.nao_duradouros
+        : linhaBarras.duradouros;
       const cor   = CORES[serieSelecionada];
       el.style("border-left", `4px solid ${cor}`).html(`
         <div class="qd-topo">
@@ -252,7 +278,11 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
           <span class="qd-ano">${linhaBarras.ano}</span>
         </div>
         <div class="qd-destaque">${formatarEuros(val)}</div>
-        <div class="qd-meta">${formatarPercent(val / linhaBarras.total)} do consumo total (${formatarEuros(linhaBarras.total)}). Clique novamente para limpar.</div>
+        <div class="qd-meta">
+          ${formatarPercent(val / linhaBarras.total)} do consumo total
+          (${formatarEuros(linhaBarras.total)}).
+          Clique novamente para limpar.
+        </div>
       `);
     } else {
       el.style("border-left", `4px solid ${CORES.total}`).html(`
@@ -261,7 +291,12 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
           <span class="qd-ano">${linhaBarras.ano}</span>
         </div>
         <div class="qd-destaque">${formatarEuros(linhaBarras.total)}</div>
-        <div class="qd-meta">Não duradouros: ${formatarEuros(linhaBarras.nao_duradouros)} (${formatarPercent(linhaBarras.nao_duradouros / linhaBarras.total)}) · Duradouros: ${formatarEuros(linhaBarras.duradouros)} (${formatarPercent(linhaBarras.duradouros / linhaBarras.total)}).</div>
+        <div class="qd-meta">
+          Não duradouros: ${formatarEuros(linhaBarras.nao_duradouros)}
+          (${formatarPercent(linhaBarras.nao_duradouros / linhaBarras.total)}) ·
+          Duradouros: ${formatarEuros(linhaBarras.duradouros)}
+          (${formatarPercent(linhaBarras.duradouros / linhaBarras.total)}).
+        </div>
       `);
     }
   }
@@ -280,7 +315,11 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
           <span class="qd-ano">${ano}</span>
         </div>
         <div class="qd-destaque">${formatarEuros(valor)}</div>
-        <div class="qd-meta">${nomeDoGrupo(categoriaSelecionada)} · ${formatarPercent(valor / total)} do total (${formatarEuros(total)}). Clique de novo para limpar.</div>
+        <div class="qd-meta">
+          ${nomeDoGrupo(categoriaSelecionada)} ·
+          ${formatarPercent(valor / total)} do total (${formatarEuros(total)}).
+          Clique de novo para limpar.
+        </div>
       `);
     } else {
       const top = [...categorias].sort((a, b) => linha[b] - linha[a])[0];
@@ -290,7 +329,10 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
           <span class="qd-ano">${ano}</span>
         </div>
         <div class="qd-destaque">Total: ${formatarEuros(total)}</div>
-        <div class="qd-meta">Maior peso em ${ano}: ${NOMES_CURTOS[top]} (${formatarPercent(linha[top] / total)}). Clique numa bolha para isolar.</div>
+        <div class="qd-meta">
+          Maior peso em ${ano}: ${NOMES_CURTOS[top]} (${formatarPercent(linha[top] / total)}).
+          Clique numa bolha para isolar.
+        </div>
       `);
     }
   }
@@ -304,7 +346,9 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
     const anterior = salarios.find(r => r.ano === reg.ano - 1);
     const consumoAno = dadosDuradouros.find(d => d.ano === reg.ano)?.total ?? consumo1995;
 
-    const varAnual = anterior ? formatarVariacao(reg.salario_minimo / anterior.salario_minimo - 1) + ` vs ${anterior.ano}` : "Ano base";
+    const varAnual = anterior
+      ? formatarVariacao(reg.salario_minimo / anterior.salario_minimo - 1) + ` vs ${anterior.ano}`
+      : "Ano base";
     const multSalario = formatarDecimal(reg.salario_minimo / salario1995) + "×";
     const multConsumo = formatarDecimal(consumoAno / consumo1995) + "×";
 
@@ -316,7 +360,11 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
           <span class="qd-ano">${reg.ano}</span>
         </div>
         <div class="qd-destaque">${formatarNumero(reg.salario_minimo)}\u00a0€/mês</div>
-        <div class="qd-meta">${varAnual} · Salário ${multSalario} desde 1995 vs. Consumo ${multConsumo}${pontoSalarioSelecionado ? " · Clique no ponto ou no fundo para limpar." : "."}</div>
+        <div class="qd-meta">
+          ${varAnual} · Salário ${multSalario} desde 1995 vs. Consumo ${multConsumo}${
+            pontoSalarioSelecionado ? " · Clique no ponto ou no fundo para limpar." : "."
+          }
+        </div>
       `);
   }
 
@@ -394,7 +442,8 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
     function textoTooltip(d) {
       let html = `<b>${d.ano}</b>`
                + `<br>Total: ${formatarEuros(d.total)}`
-               + `<br>Não duradouros: ${formatarEuros(d.nao_duradouros)} (${formatarPercent(d.nao_duradouros / d.total)})`;
+               + `<br>Não duradouros: ${formatarEuros(d.nao_duradouros)}`
+               + ` (${formatarPercent(d.nao_duradouros / d.total)})`;
 
       if (d.alimentacao != null) {
         const subcategorias = [
@@ -403,7 +452,8 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
           ["Outros",                        "outros"]
         ];
         subcategorias.forEach(([rotulo, coluna]) => {
-          html += `<br>&nbsp;· ${rotulo}: ${formatarEuros(d[coluna])} (${formatarPercent(d[coluna] / d.total)})`;
+          html += `<br>&nbsp;· ${rotulo}: ${formatarEuros(d[coluna])}`
+                + ` (${formatarPercent(d[coluna] / d.total)})`;
         });
       }
 
@@ -460,33 +510,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
       .attr("font-size", 13)
       .attr("text-anchor", "end");
 
-    const MARCOS_BARRAS = [
-      { ano: 2008, texto: "2008 · Crise financeira" },
-      { ano: 2020, texto: "2020 · Pandemia COVID-19" }
-    ];
-
-    MARCOS_BARRAS.forEach(marco => {
-      const cx = centroDoAno(marco.ano);
-      const grupoMarco = svg.append("g").attr("class", "marco-fixo-barras");
-
-      grupoMarco.append("line")
-        .attr("x1", cx)
-        .attr("x2", cx)
-        .attr("y1", margem.topo)
-        .attr("y2", ALTURA - margem.fundo)
-        .attr("stroke", CORES.titulo)
-        .attr("stroke-width", 1.5)
-        .attr("stroke-dasharray", "5 4");
-
-      grupoMarco.append("text")
-        .attr("x", cx)
-        .attr("y", margem.topo - 8)
-        .attr("text-anchor", "middle")
-        .attr("fill", CORES.titulo)
-        .attr("font-weight", 700)
-        .attr("font-size", 12)
-        .text(marco.texto);
-    });
+    desenharMarcos(svg, margem, centroDoAno);
 
     function atualizarLegenda() {
       d3.selectAll(".legenda .item").classed("apagado", function () {
@@ -548,11 +572,11 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
      7) GRÁFICO 2 — BOLHAS
      ===================================================================== */
   function criarGraficoBolhas() {
-    const svg = prepararSVG("svg-bolhas");
+    const svg = prepararSVG("svg-bolhas").attr("viewBox", `0 0 ${LARGURA_BOLHAS} ${ALTURA}`);
 
     const LADO = ALTURA - 20;
     const grupo = svg.append("g")
-      .attr("transform", `translate(${(LARGURA - LADO) / 2}, 10)`);
+      .attr("transform", `translate(${(LARGURA_BOLHAS - LADO) / 2}, 10)`);
 
     const empacotar = d3.pack()
       .size([LADO, LADO])
@@ -623,16 +647,16 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
 
         texto
           .attr("fill", corDoTextoSobre(corDaCategoria(categoria)))
-          .attr("font-size", limitar(b.r / 3.2, 8, 15))
+          .attr("font-size", limitar(b.r / 3.2, 8, 10))// Tamanho da Fonte
           .attr("opacity", estaApagada(categoria) ? OPACIDADE_LINHA_APAGADA : 1)
           .style("display", b.r > RAIO_MINIMO_PARA_TEXTO ? null : "none");
 
-        texto.append("tspan")
+        texto.append("tspan")// fonte
           .attr("x", 0)
-          .attr("dy", "-0.1em")
+          .attr("dy", "-0.1em") 
           .text(NOMES_CURTOS[categoria]);
 
-        texto.append("tspan")
+        texto.append("tspan") // fonte
           .attr("x", 0)
           .attr("dy", "1.15em")
           .attr("font-weight", 400)
@@ -726,32 +750,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
             + `<br>${formatarPercent(valor / total)} do total (${formatarEuros(total)})`);
         });
 
-    const MARCOS = [
-      { ano: 2008, texto: "2008 · Crise financeira" },
-      { ano: 2020, texto: "2020 · Pandemia COVID-19" }
-    ];
-
-    MARCOS.forEach(marco => {
-      marco.grupo = svg.append("g");
-
-      marco.grupo.append("line")
-        .attr("x1", x(marco.ano))
-        .attr("x2", x(marco.ano))
-        .attr("y1", margem.topo)
-        .attr("y2", ALTURA - margem.fundo)
-        .attr("stroke", CORES.titulo)
-        .attr("stroke-width", 1.5)
-        .attr("stroke-dasharray", "5 4");
-
-      marco.grupo.append("text")
-        .attr("x", x(marco.ano))
-        .attr("y", margem.topo - 8)
-        .attr("text-anchor", "middle")
-        .attr("fill", CORES.titulo)
-        .attr("font-weight", 700)
-        .attr("font-size", 12)
-        .text(marco.texto);
-    });
+    const marcos = desenharMarcos(svg, margem, x);
 
     svg.on("click", () => {
       if (categoriaSelecionada) alternarCategoria(categoriaSelecionada);
@@ -759,7 +758,6 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
 
     function desenhar(ano) {
       grafico.anoAtual = ano;
-      d3.select("#ano-area").text(ano);
       atualizarDetalhe("#detalhe-area", ano);
       atualizarQuadranteConsumo(ano);
 
@@ -768,7 +766,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
       suave(camadas).attr("opacity", camada =>
         categoriaSelecionada && categoriaSelecionada !== camada.key ? OPACIDADE_APAGADO : 1);
 
-      MARCOS.forEach(marco => suave(marco.grupo).attr("opacity", ano >= marco.ano ? 1 : 0));
+      marcos.forEach(marco => suave(marco.grupo).attr("opacity", ano >= marco.ano ? 1 : 0));
     }
 
     const grafico = { anoInicial: 1995, anoFinal: 2024, anoAtual: null, desenhar };
@@ -786,7 +784,9 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
 
     if (!Array.isArray(dadosIDF2022) || dadosIDF2022.length === 0) {
       if (resumoEl) {
-        resumoEl.textContent = "Não foi possível carregar o CSV do IDF 2022 via servidor local (verifique data/dados_IDF-2022.csv).";
+        resumoEl.textContent =
+          "Não foi possível carregar o CSV do IDF 2022 via servidor local " +
+          "(verifique data/dados_IDF-2022.csv).";
       }
       return;
     }
@@ -806,31 +806,14 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
       return Number.isFinite(n) ? n : null;
     }
 
-    function extrairEuroDaLinha(row) {
-      if (row && Object.prototype.hasOwnProperty.call(row, "euro")) {
-        const vEuro = parseNumPT(row.euro);
-        if (vEuro != null) return vEuro;
-      }
-      const cols = Object.values(row);
-      // Procura primeiro na coluna 2 e depois nas demais colunas numéricas
-      const ordem = [2, 1, 3, 4, 5, 6];
-      for (const idx of ordem) {
-        if (idx < cols.length) {
-          const n = parseNumPT(cols[idx]);
-          if (n != null) return n;
-        }
-      }
-      return null;
-    }
-
     let totalAgregado = 23900;
     const registos = [];
 
-    dadosIDF2022.forEach(row => {
-      const cols = Object.values(row);
+    // Colunas do CSV: 0 = COICOP, 1 = designação, 2 = €, 4 = %, 6 = variação %
+    dadosIDF2022.forEach(cols => {
       const coicop = String(cols[0] ?? "").trim();
       const designacao = String(cols[1] ?? "").trim();
-      const eur = extrairEuroDaLinha(row);
+      const eur = parseNumPT(cols[2]);
       const pct = parseNumPT(cols[4]);
       const varPct = parseNumPT(cols[6]);
 
@@ -845,7 +828,8 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         const partes = codigoLimpo.split(".");
         registos.push({
           codigo: codigoLimpo,
-          nivel: partes.length === 1 ? "divisoes" : partes.length === 2 ? "grupos" : "subclasses",
+          // COICOP: 01 divisão · 01.1 grupo · 01.1.1 classe · 01.1.1.1 subclasse
+          nivel: ["divisoes", "grupos", "classes", "subclasses"][partes.length - 1],
           designacao,
           eur,
           pct,
@@ -856,7 +840,9 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
 
     if (registos.length === 0) {
       if (resumoEl) {
-        resumoEl.textContent = "O ficheiro dados_IDF-2022 foi lido, mas não contém valores numéricos válidos em euros.";
+        resumoEl.textContent =
+          "O ficheiro dados_IDF-2022 foi lido, " +
+          "mas não contém valores numéricos válidos em euros.";
       }
       return;
     }
@@ -898,7 +884,9 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         resumoEl.innerHTML =
           `<b>2022 · ${itemFixado.codigo}</b> — ${itemFixado.designacao}: ` +
           `<b>${formatarEuroUnid(itemFixado.eur)}</b>/ano` +
-          (itemFixado.pct != null ? ` (${formatarDecimal(itemFixado.pct)} % do total de ${formatarEuroUnid(totalAgregado)})` : "");
+          (itemFixado.pct != null
+            ? ` (${formatarDecimal(itemFixado.pct)} % do total de ${formatarEuroUnid(totalAgregado)})`
+            : "");
         return;
       }
       const maior = lista[0];
@@ -994,7 +982,9 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         .attr("fill", d => escalaCor(d.eur))
         .attr("stroke", d => {
           if (itemFixado && itemFixado.codigo === d.codigo) return CORES.titulo;
-          return d.codigo === "04" || d.codigo === "01" || d.codigo === "07" ? CORES.titulo : "rgba(33,33,33,0.16)";
+          return d.codigo === "04" || d.codigo === "01" || d.codigo === "07"
+            ? CORES.titulo
+            : "rgba(33,33,33,0.16)";
         })
         .attr("stroke-width", d => {
           if (itemFixado && itemFixado.codigo === d.codigo) return 3;
@@ -1023,7 +1013,10 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
           .attr("font-size", Math.min(17, Math.max(13, cellW / 11)))
           .text(formatarEuroUnid(d.eur));
 
-        const textoCurto = d.designacao.length > 34 ? d.designacao.slice(0, 32) + "…" : d.designacao;
+        const maxCaracteres = Math.floor((cellW - 20) / 6.2);
+        const textoCurto = d.designacao.length > maxCaracteres
+          ? d.designacao.slice(0, maxCaracteres - 1) + "…"
+          : d.designacao;
         g.append("text")
           .attr("x", 10)
           .attr("y", Math.min(cellH - 12, 58))
@@ -1050,7 +1043,8 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
       });
 
       const legW = Math.min(420, utilW * 0.65);
-      const leg = svg.append("g").attr("transform", `translate(${margem.esquerda}, ${altura - margem.fundo + 18})`);
+      const leg = svg.append("g")
+        .attr("transform", `translate(${margem.esquerda}, ${altura - margem.fundo + 18})`);
 
       leg.append("text")
         .attr("x", 0)
@@ -1110,7 +1104,6 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
 
     const salarios     = dadosSalario.filter(d => d.ano <= 2025);
     const salario1995  = salarios[0].salario_minimo;
-    const consumo1995  = dadosDuradouros[0].total;
 
     const x = d3.scaleLinear()
       .domain([1995, 2025])
@@ -1221,17 +1214,6 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         .attr("x", x(ultimo.ano) + 12)
         .attr("y", y(ultimo.salario_minimo) + 5)
         .call(animarNumero, ultimo.salario_minimo, v => formatarNumero(v) + " €");
-
-      const crescimentoSalario = ultimo.salario_minimo / salario1995;
-      const crescimentoConsumo = (dadosDuradouros.find(d => d.ano === ano)?.total ?? consumo1995) / consumo1995;
-
-      d3.select("#comparacao").html(
-        `Desde 1995, o salário mínimo multiplicou por `
-        + `<b style="color:${CORES.total}">${formatarDecimal(crescimentoSalario)}</b> `
-        + `e o consumo total das famílias por `
-        + `<b style="color:${CORES.titulo}">${formatarDecimal(crescimentoConsumo)}</b> `
-        + `(valores correntes, sem descontar a inflação).`
-      );
     }
 
     const grafico = { anoInicial: 1995, anoFinal: 2025, anoAtual: null, desenhar };
