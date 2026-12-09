@@ -775,310 +775,292 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
 
 
   /* =====================================================================
-     9) HEATMAP IDF 2022 (D3.js v7) — 100% LARGURA · VALOR EM EUROS (€)
+     9) TREEMAP IDF 2022 (D3.js v7) — ÁREA PROPORCIONAL À DESPESA (€)
+        9.1 limpeza dos dados · 9.2 hierarquia · 9.3 desenho · 9.4 botões
      ===================================================================== */
-  function criarHeatmapIDF2022() {
+  function criarTreemapIDF2022() {
     const svgEl = document.getElementById("svg-heatmap-idf2022");
     const resumoEl = document.getElementById("idf-resumo-2022");
     if (!svgEl) return;
 
     if (!Array.isArray(dadosIDF2022) || dadosIDF2022.length === 0) {
       if (resumoEl) {
-        resumoEl.textContent =
-          "Não foi possível carregar o CSV do IDF 2022 via servidor local " +
-          "(verifique data/dados_IDF-2022.csv).";
+        resumoEl.textContent = "Não foi possível carregar o CSV do IDF 2022 via servidor local (verifique data/dados_IDF-2022.csv).";
       }
       return;
     }
 
+    /* ---------- 9.1 LIMPEZA DOS DADOS ---------- */
+    const RESTO_MINIMO = 5;   // € — diferença mínima (pai − filhos) para mostrar "Não discriminado"
+
     function parseNumPT(val) {
       if (val == null) return null;
       const s = String(val).replace(/€/g, "").trim();
-      if (!s || /^(x|§|-|portugal|unidade.*)$/i.test(s)) return null;
-      // Suporta formato PT (23.900 ou 12,9) e formato decimal com ponto (23900.5)
+      if (!s || /^(x|§|-|null|portugal|unidade.*)$/i.test(s)) return null;   // "null" = valor confidencial/ausente
       let normalizado = s.replace(/\s+/g, "");
       if (normalizado.includes(",")) {
-        normalizado = normalizado.replace(/\./g, "").replace(",", ".");
+        normalizado = normalizado.replace(/\./g, "").replace(",", ".");        // 12,9 → 12.9
       } else if (/^\d{1,3}(\.\d{3})+$/.test(normalizado)) {
-        normalizado = normalizado.replace(/\./g, "");
+        normalizado = normalizado.replace(/\./g, "");                          // 23.900 → 23900
       }
       const n = Number(normalizado);
       return Number.isFinite(n) ? n : null;
     }
 
-    let totalAgregado = 23900;
-    const registos = [];
+    let totalAgregado = null;
+    const porCodigo = new Map();   // evita códigos duplicados
 
-    // Colunas do CSV: 0 = COICOP, 1 = designação, 2 = €, 4 = %, 6 = variação %
-    dadosIDF2022.forEach(cols => {
-      const coicop = String(cols[0] ?? "").trim();
-      const designacao = String(cols[1] ?? "").trim();
+    dadosIDF2022.forEach(row => {
+      const cols = Object.values(row);                                  // colunas: código, designação, €, %
+      const codigo = String(cols[0] ?? "").trim();
+      if (!/^\d{1,2}(\.\d+)*$/.test(codigo)) return;                    // ignora linhas sem código COICOP
+      const designacao = String(cols[1] ?? "").replace(/\s+/g, " ").trim();   // corrige espaços duplos
       const eur = parseNumPT(cols[2]);
-      const pct = parseNumPT(cols[4]);
-      const varPct = parseNumPT(cols[6]);
+      const pct = parseNumPT(cols[3]);
 
-      if (/despesa total anual m[eé]dia por agregado/i.test(coicop) && eur != null && eur > 1000) {
-        totalAgregado = eur;
-      }
+      if (codigo === "0") { totalAgregado = eur; return; }              // linha TOTAL
+      if (!designacao || eur == null || eur <= 0) return;               // descarta null e zeros
 
-      const matchCodigo = coicop.match(/^(\d{2}(?:\.\d+)*)/);
-      const codigoLimpo = matchCodigo ? matchCodigo[1] : null;
-
-      if (codigoLimpo && designacao && eur != null && eur > 0) {
-        const partes = codigoLimpo.split(".");
-        registos.push({
-          codigo: codigoLimpo,
-          // COICOP: 01 divisão · 01.1 grupo · 01.1.1 classe · 01.1.1.1 subclasse
-          nivel: ["divisoes", "grupos", "classes", "subclasses"][partes.length - 1],
-          designacao,
-          eur,
-          pct,
-          varPct
-        });
-      }
+      const nivel = codigo.split(".").length;                           // 1 divisão · 2 grupo · 3 classe · 4 subclasse
+      porCodigo.set(codigo, { codigo, nivel, divisao: codigo.slice(0, 2), designacao, eur, pct });
     });
 
-    if (registos.length === 0) {
-      if (resumoEl) {
-        resumoEl.textContent =
-          "O ficheiro dados_IDF-2022 foi lido, " +
-          "mas não contém valores numéricos válidos em euros.";
-      }
+    const registos = [...porCodigo.values()];
+    const divisoes = registos.filter(d => d.nivel === 1).sort((a, b) => d3.ascending(a.codigo, b.codigo));
+
+    if (divisoes.length === 0) {
+      if (resumoEl) resumoEl.textContent = "O ficheiro dados_IDF-2022 foi lido, mas não contém valores numéricos válidos em euros.";
       return;
+    }
+
+    const somaDivisoes = d3.sum(divisoes, d => d.eur);
+    if (totalAgregado == null) totalAgregado = somaDivisoes;
+    if (Math.abs(somaDivisoes - totalAgregado) > 1) {
+      console.warn(`IDF 2022: soma das divisões (${somaDivisoes}) ≠ total (${totalAgregado}).`);
+    }
+
+    /* ---------- 9.2 HIERARQUIA E CORES ---------- */
+    const nomeDivisao = cod => {
+      const i = +cod - 1;
+      return NOMES_CURTOS[categorias[i]] || divisoes.find(d => d.codigo === cod)?.designacao || cod;
+    };
+    // Mesma lógica de cor do resto do site: divisões 01–05 rosa (não duradouros), 06–13 amarelo (duradouros)
+    const corDivisao = cod => corDaCategoria(categorias[+cod - 1]) || CORES.neutro;
+    const clarear = cor => d3.interpolateRgb(cor, "#ffffff")(0.35);
+    const pctDe = d => d.pct != null ? d.pct : d.eur / totalAgregado * 100;
+
+    function construirArvore(nivel) {
+      if (nivel === "divisoes") return { children: divisoes.map(d => ({ ...d })) };
+      const alvo = nivel === "grupos" ? 2 : 4;
+      return {
+        children: divisoes.map(div => {
+          const filhos = registos
+            .filter(r => r.nivel === alvo && r.divisao === div.codigo)
+            .map(r => ({ ...r }));
+          const resto = div.eur - d3.sum(filhos, f => f.eur);           // valores confidenciais / arredondamentos
+          if (resto >= RESTO_MINIMO) {
+            filhos.push({
+              codigo: div.codigo + ".*", nivel: alvo, divisao: div.codigo,
+              designacao: "Não discriminado (valores confidenciais ou arredondamentos)",
+              eur: resto, pct: null, residual: true
+            });
+          }
+          return { ...div, children: filhos };
+        })
+      };
     }
 
     let nivelAtivo = "subclasses";
     let itemFixado = null;
 
-    const escalaCor = d3.scaleSequentialLog()
-      .interpolator(d3.interpolateRgbBasis([
-        "#eef7e8",
-        "#b7e39b",
-        CORES.total,
-        CORES.duradouros,
-        CORES.naoDuradouros,
-        CORES.titulo
-      ]));
-
-    function conjuntoAtual() {
-      if (nivelAtivo === "divisoes") {
-        return registos
-          .filter(d => d.nivel === "divisoes")
-          .sort((a, b) => d3.descending(a.eur, b.eur));
-      }
-      if (nivelAtivo === "grupos") {
-        return registos
-          .filter(d => d.nivel === "grupos")
-          .sort((a, b) => d3.descending(a.eur, b.eur))
-          .slice(0, 28);
-      }
-      return registos
-        .filter(d => d.nivel === "subclasses")
-        .sort((a, b) => d3.descending(a.eur, b.eur))
-        .slice(0, 32);
+    /* ---------- 9.3 DESENHO ---------- */
+    function quebrar(texto, max, nMax) {
+      const linhas = [];
+      let atual = "";
+      texto.split(" ").forEach(p => {
+        const teste = atual ? atual + " " + p : p;
+        if (teste.length <= max || !atual) atual = teste;
+        else { linhas.push(atual); atual = p; }
+      });
+      if (atual) linhas.push(atual);
+      let saida = linhas.slice(0, nMax);
+      if (linhas.length > nMax) saida[nMax - 1] += "…";
+      return saida.map(l => l.length > max ? l.slice(0, Math.max(1, max - 1)) + "…" : l);
     }
 
-    function atualizarResumo(lista) {
+    const pertence = d => !itemFixado || itemFixado.codigo === d.data.codigo || itemFixado.codigo === d.data.divisao && itemFixado.nivel === 1;
+
+    function atualizarResumo(raiz) {
       if (!resumoEl) return;
       if (itemFixado) {
         resumoEl.innerHTML =
           `<b>2022 · ${itemFixado.codigo}</b> — ${itemFixado.designacao}: ` +
-          `<b>${formatarEuroUnid(itemFixado.eur)}</b>/ano` +
-          (itemFixado.pct != null
-            ? ` (${formatarDecimal(itemFixado.pct)} % do total de ${formatarEuroUnid(totalAgregado)})`
-            : "");
+          `<b>${formatarEuroUnid(itemFixado.eur)}</b>/ano (${formatoPT.format(".1f")(pctDe(itemFixado))} % do total de ${formatarEuroUnid(totalAgregado)})`;
         return;
       }
-      const maior = lista[0];
+      const maior = raiz.leaves().filter(d => !d.data.residual).sort((a, b) => d3.descending(a.data.eur, b.data.eur))[0]?.data;
       resumoEl.innerHTML =
         `Ano <b>2022</b> em destaque · Total médio/agregado: <b>${formatarEuroUnid(totalAgregado)}</b>` +
-        (maior ? ` · Maior rubrica: <b>${maior.designacao}</b> (${formatarEuroUnid(maior.eur)})` : "");
+        (maior ? ` · Maior rubrica: <b>${maior.designacao}</b> (${formatarEuroUnid(maior.eur)} · ${formatoPT.format(".1f")(pctDe(maior))} %)` : "");
     }
 
-    function renderizar() {
+    function renderizar(animar) {
       const svg = d3.select(svgEl);
-      const lista = conjuntoAtual();
-      atualizarResumo(lista);
+      const largura = Math.max(320, svgEl.clientWidth || window.innerWidth * 0.97);
+      const estreito = largura < 760;
+      const margem = { topo: 34, fundo: estreito ? 84 : 44 };
+      const alturaArea = estreito ? 640 : Math.max(520, Math.min(720, Math.round(largura * 0.46)));
+      const altura = margem.topo + alturaArea + margem.fundo;
+      const aninhado = nivelAtivo !== "divisoes";
 
-      const largura = Math.max(600, svgEl.clientWidth || window.innerWidth * 0.97);
-      const cols = largura >= 1120 ? 8 : largura >= 760 ? 4 : 2;
-      const rows = Math.max(1, Math.ceil(lista.length / cols));
+      const raiz = d3.hierarchy(construirArvore(nivelAtivo))
+        .sum(d => d.children ? 0 : d.eur)
+        .sort((a, b) => b.value - a.value);
 
-      const margem = { topo: 56, direita: 20, fundo: 54, esquerda: 20 };
-      const gapX = 10;
-      const gapY = 10;
-      const utilW = largura - margem.esquerda - margem.direita;
-      const cellW = (utilW - gapX * (cols - 1)) / cols;
-      const cellH = Math.max(76, Math.min(112, Math.round(520 / rows)));
-      const altura = margem.topo + rows * cellH + Math.max(0, rows - 1) * gapY + margem.fundo;
+      d3.treemap()
+        .size([largura, alturaArea])
+        .paddingInner(2)
+        .paddingOuter(0)
+        .paddingTop(d => d.depth === 1 && d.children ? 22 : 0)
+        .paddingLeft(d => d.depth === 1 && d.children ? 2 : 0)
+        .paddingRight(d => d.depth === 1 && d.children ? 2 : 0)
+        .paddingBottom(d => d.depth === 1 && d.children ? 2 : 0)
+        .round(true)(raiz);
 
-      const minPos = Math.max(1, d3.min(lista, d => d.eur) ?? 1);
-      const maxVal = d3.max(lista, d => d.eur) ?? totalAgregado;
-      escalaCor.domain([minPos, maxVal]);
+      atualizarResumo(raiz);
 
-      svg
-        .attr("viewBox", `0 0 ${largura} ${altura}`)
+      svg.attr("viewBox", `0 0 ${largura} ${altura}`)
         .attr("width", "100%")
         .style("height", `${altura}px`);
-
       svg.selectAll("*").remove();
 
-      const cab = svg.append("g").attr("transform", `translate(${margem.esquerda}, 14)`);
-      cab.append("rect")
-        .attr("width", 196)
-        .attr("height", 28)
-        .attr("rx", 6)
-        .attr("fill", CORES.titulo);
-
-      cab.append("text")
-        .attr("x", 12)
-        .attr("y", 18)
-        .attr("fill", CORES.duradouros)
-        .attr("font-family", "var(--titulo-fonte)")
-        .attr("font-size", 11)
-        .text("ANO 2022 · VALORES (€)");
-
-      cab.append("text")
-        .attr("x", 208)
-        .attr("y", 18)
+      svg.append("text")
+        .attr("x", 4).attr("y", 20)
         .attr("fill", CORES.texto)
         .attr("font-size", 12)
-        .text(`Despesa total anual média por agregado em euros (total: ${formatarEuroUnid(totalAgregado)})`);
+        .text(`Área proporcional à despesa total anual média por agregado (total: ${formatarEuroUnid(totalAgregado)})`);
 
-      const grelha = svg.append("g")
-        .attr("transform", `translate(${margem.esquerda}, ${margem.topo})`);
+      const grelha = svg.append("g").attr("transform", `translate(0, ${margem.topo})`);
 
-      const celulas = grelha.selectAll("g.celula-idf")
-        .data(lista, d => d.codigo)
+      const nos = grelha.selectAll("g.no-idf")
+        .data(raiz.descendants().filter(d => d.depth > 0), d => d.data.codigo)
         .join("g")
-          .attr("class", "celula-idf")
-          .attr("transform", (_, i) => {
-            const c = i % cols;
-            const r = Math.floor(i / cols);
-            return `translate(${c * (cellW + gapX)}, ${r * (cellH + gapY)})`;
-          })
-          .style("cursor", "pointer")
+          .attr("class", "no-idf")
+          .attr("transform", d => `translate(${d.x0}, ${d.y0})`)
+          .attr("tabindex", 0)
+          .attr("role", "button")
+          .attr("aria-label", d => `${d.data.designacao}: ${formatarEuroUnid(d.data.eur)} por ano`)
           .on("mousemove", (evento, d) => {
-            mostrarTooltip(
-              evento,
-              `<b>2022 · COICOP ${d.codigo}</b><br>` +
-              `${d.designacao}<br>` +
-              `<b>${formatarEuroUnid(d.eur)}/ano</b>` +
-              (d.pct != null ? `<br>Peso: ${formatarDecimal(d.pct)}\u00a0%` : "") +
-              (d.varPct != null ? ` · Var.: ${formatarDecimal(d.varPct)}\u00a0%` : "")
-            );
+            const div = d.data.nivel === 1 ? "" : `<br><span>Divisão: ${nomeDivisao(d.data.divisao)}</span>`;
+            mostrarTooltip(evento,
+              `<b>2022 · COICOP ${d.data.residual ? d.data.divisao : d.data.codigo}</b><br>` +
+              `${d.data.designacao}${div}<br>` +
+              `<b>${formatarEuroUnid(d.data.eur)}/ano</b>` +
+              `<br>Peso: ${formatoPT.format(".1f")(pctDe(d.data))}\u00a0%`);
           })
           .on("mouseleave", esconderTooltip)
           .on("click", (evento, d) => {
             evento.stopPropagation();
-            itemFixado = itemFixado && itemFixado.codigo === d.codigo ? null : d;
-            renderizar();
+            alternarFixado(d.data);
+          })
+          .on("keydown", (evento, d) => {
+            if (evento.key === "Enter" || evento.key === " ") {
+              evento.preventDefault();
+              alternarFixado(d.data);
+            }
           });
 
-      celulas.append("rect")
-        .attr("width", cellW)
-        .attr("height", cellH)
-        .attr("rx", 8)
-        .attr("fill", d => escalaCor(d.eur))
-        .attr("stroke", d => {
-          if (itemFixado && itemFixado.codigo === d.codigo) return CORES.titulo;
-          return d.codigo === "04" || d.codigo === "01" || d.codigo === "07"
-            ? CORES.titulo
-            : "rgba(33,33,33,0.16)";
-        })
-        .attr("stroke-width", d => {
-          if (itemFixado && itemFixado.codigo === d.codigo) return 3;
-          return d.codigo === "04" || d.codigo === "01" || d.codigo === "07" ? 2 : 1;
-        })
-        .attr("opacity", d => (!itemFixado || itemFixado.codigo === d.codigo) ? 1 : 0.45);
-
-      celulas.each(function (d) {
+      nos.each(function (d) {
         const g = d3.select(this);
-        const bg = escalaCor(d.eur);
-        const fg = d3.hcl(bg).l > 60 ? CORES.titulo : "#ffffff";
+        const w = d.x1 - d.x0;
+        const h = d.y1 - d.y0;
+        const ehBanda = !!d.children;                                   // divisão com filhos (cabeçalho)
+        const base = corDivisao(d.data.divisao);
+        const fundo = d.data.residual ? "#dcdcd6"
+                    : ehBanda || d.depth === 1 ? base
+                    : clarear(base);
+        const fg = corDoTextoSobre(fundo);
 
-        g.append("text")
-          .attr("x", 10)
-          .attr("y", 18)
-          .attr("fill", fg)
-          .attr("font-family", "var(--titulo-fonte)")
-          .attr("font-size", 10)
-          .text(`2022 · ${d.codigo}`);
+        g.append("rect")
+          .attr("width", w).attr("height", h)
+          .attr("fill", fundo)
+          .attr("stroke", itemFixado && itemFixado.codigo === d.data.codigo ? CORES.titulo : CORES.fundo)
+          .attr("stroke-width", itemFixado && itemFixado.codigo === d.data.codigo ? 3 : 1)
+          .attr("opacity", pertence(d) ? 1 : 0.3);
 
-        g.append("text")
-          .attr("x", 10)
-          .attr("y", 38)
-          .attr("fill", fg)
-          .attr("font-weight", 900)
-          .attr("font-size", Math.min(17, Math.max(13, cellW / 11)))
-          .text(formatarEuroUnid(d.eur));
+        if (ehBanda) {                                                  // cabeçalho da divisão
+          const max = Math.floor((w - 10) / 6.4);
+          if (max >= 4) {
+            g.append("text")
+              .attr("x", 6).attr("y", 15)
+              .attr("fill", fg)
+              .attr("font-size", 11)
+              .attr("font-weight", 900)
+              .attr("opacity", pertence(d) ? 1 : 0.3)
+              .text(quebrar(`${nomeDivisao(d.data.codigo)} · ${formatarEuroUnid(d.data.eur)}`, max, 1)[0]);
+          }
+          return;
+        }
 
-        const maxCaracteres = Math.floor((cellW - 20) / 6.2);
-        const textoCurto = d.designacao.length > maxCaracteres
-          ? d.designacao.slice(0, maxCaracteres - 1) + "…"
-          : d.designacao;
-        g.append("text")
-          .attr("x", 10)
-          .attr("y", Math.min(cellH - 12, 58))
-          .attr("fill", fg)
-          .attr("font-size", 11)
-          .attr("opacity", 0.92)
-          .text(textoCurto);
-      });
+        const grande = !aninhado;
+        const tam = grande ? 13 : 11;
+        const lh = tam * 1.25;
+        const maxChars = Math.floor((w - 12) / (tam * 0.56));
+        const cabem = Math.floor((h - 8) / lh);
+        if (cabem < 1 || maxChars < 4) return;                          // célula pequena: só tooltip
 
-      svg.on("click", () => {
-        if (itemFixado) {
-          itemFixado = null;
-          renderizar();
+        const nome = d.depth === 1 ? nomeDivisao(d.data.codigo) : d.data.designacao;
+        const comValor = cabem >= 2;
+        const linhas = quebrar(nome, maxChars, Math.min(cabem - (comValor ? 1 : 0), grande ? 3 : 2));
+        const txt = g.append("g").attr("opacity", pertence(d) ? 1 : 0.3);
+
+        linhas.forEach((t, i) => txt.append("text")
+          .attr("x", 6).attr("y", 4 + tam + i * lh)
+          .attr("fill", fg).attr("font-size", tam)
+          .text(t));
+        if (comValor) {
+          txt.append("text")
+            .attr("x", 6).attr("y", 4 + tam + linhas.length * lh)
+            .attr("fill", fg).attr("font-size", tam).attr("font-weight", 900)
+            .text(formatarEuroUnid(d.data.eur));
         }
       });
 
-      const gradId = "grad-idf-2022-eur";
-      const grad = svg.append("defs").append("linearGradient").attr("id", gradId);
-      d3.range(0, 1.01, 0.1).forEach(t => {
-        const val = minPos * Math.pow(maxVal / minPos, t);
-        grad.append("stop")
-          .attr("offset", `${t * 100}%`)
-          .attr("stop-color", escalaCor(val));
+      if (animar) {
+        nos.style("opacity", 0);
+        suave(nos).style("opacity", 1);
+      }
+
+      svg.on("click", () => {
+        if (itemFixado) { itemFixado = null; renderizar(false); }
       });
 
-      const legW = Math.min(420, utilW * 0.65);
-      const leg = svg.append("g")
-        .attr("transform", `translate(${margem.esquerda}, ${altura - margem.fundo + 18})`);
-
-      leg.append("text")
-        .attr("x", 0)
-        .attr("y", 11)
-        .attr("fill", CORES.titulo)
-        .attr("font-family", "var(--titulo-fonte)")
-        .attr("font-size", 10)
-        .text("2022 (€):");
-
-      leg.append("rect")
-        .attr("x", 76)
-        .attr("y", 1)
-        .attr("width", legW)
-        .attr("height", 12)
-        .attr("rx", 4)
-        .attr("fill", `url(#${gradId})`)
-        .attr("stroke", CORES.neutro);
-
-      leg.append("text")
-        .attr("x", 76)
-        .attr("y", 25)
-        .attr("fill", CORES.texto)
-        .attr("font-size", 10)
-        .text(formatarEuroUnid(minPos));
-
-      leg.append("text")
-        .attr("x", 76 + legW)
-        .attr("y", 25)
-        .attr("text-anchor", "end")
-        .attr("fill", CORES.texto)
-        .attr("font-size", 10)
-        .text(formatarEuroUnid(maxVal));
+      /* legenda de cores (a mesma lógica das bolhas e das barras) */
+      const itens = [
+        { cor: CORES.naoDuradouros, texto: "Não duradouros (divisões 01–05)" },
+        { cor: CORES.duradouros,    texto: "Duradouros (divisões 06–13)" }
+      ];
+      if (aninhado && raiz.leaves().some(d => d.data.residual)) {
+        itens.push({ cor: "#dcdcd6", texto: "Não discriminado" });
+      }
+      const leg = svg.append("g").attr("transform", `translate(4, ${altura - margem.fundo + 22})`);
+      let x = 0;
+      itens.forEach((it, i) => {
+        const gx = estreito ? 0 : x;
+        const gy = estreito ? i * 18 : 0;
+        leg.append("rect").attr("x", gx).attr("y", gy).attr("width", 12).attr("height", 12).attr("rx", 3).attr("fill", it.cor);
+        leg.append("text").attr("x", gx + 18).attr("y", gy + 10).attr("fill", CORES.texto).attr("font-size", 11).text(it.texto);
+        x += 18 + it.texto.length * 6.2 + 28;
+      });
     }
 
+    function alternarFixado(dado) {
+      itemFixado = itemFixado && itemFixado.codigo === dado.codigo ? null : dado;
+      esconderTooltip();
+      renderizar(false);
+    }
+
+    /* ---------- 9.4 BOTÕES DE NÍVEL ---------- */
     document.querySelectorAll(".idf-filtros button").forEach(btn => {
       btn.addEventListener("click", () => {
         nivelAtivo = btn.dataset.nivel;
@@ -1086,12 +1068,12 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         document.querySelectorAll(".idf-filtros button").forEach(b => {
           b.setAttribute("aria-pressed", String(b === btn));
         });
-        renderizar();
+        renderizar(true);
       });
     });
 
-    renderizar();
-    window.addEventListener("resize", renderizar);
+    renderizar(true);
+    window.addEventListener("resize", () => renderizar(false));
   }
 
 
@@ -1228,7 +1210,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
   graficos.bolhas = criarGraficoBolhas();
   graficos.area   = criarGraficoArea();
   graficos.linha  = criarGraficoLinha();
-  criarHeatmapIDF2022();
+  criarTreemapIDF2022();
 
 
   /* =====================================================================

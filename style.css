@@ -983,3 +983,18 @@ footer {
   height: auto;
   min-height: 460px;
 }
+
+/* Treemap IDF 2022: células clicáveis, texto não interceptado e foco visível no teclado */
+.no-idf {
+  cursor: pointer;
+  outline: none;
+}
+
+.no-idf text {
+  pointer-events: none;
+}
+
+.no-idf:focus-visible rect {
+  stroke: var(--ttl);
+  stroke-width: 3;
+}
