@@ -1058,14 +1058,20 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         .sum(d => d.children ? 0 : d.eur)
         .sort((a, b) => b.value - a.value);
 
+      const ALTURA_TITULO = 22;
+
       d3.treemap()
         .size([largura, alturaArea])
         .paddingInner(2)
         .paddingOuter(0)
-        .paddingTop(d => d.depth === 1 && d.children ? 22 : 0)
-        .paddingLeft(d => d.depth === 1 && d.children ? 2 : 0)
-        .paddingRight(d => d.depth === 1 && d.children ? 2 : 0)
-        .paddingBottom(d => d.depth === 1 && d.children ? 2 : 0)
+        // a faixa do título (22px) só existe se o bloco tiver altura para ela e para os filhos;
+        // senão os filhos eram empurrados para fora do treemap
+        .paddingTop(d => d.depth === 1 && d.children && d.y1 - d.y0 >= ALTURA_TITULO + 12
+          ? ALTURA_TITULO : 0)
+        // margem de 2px à volta dos filhos, só se a faixa tiver mais de 6px nessa direção
+        .paddingLeft(d => d.depth === 1 && d.children && d.x1 - d.x0 > 6 ? 2 : 0)
+        .paddingRight(d => d.depth === 1 && d.children && d.x1 - d.x0 > 6 ? 2 : 0)
+        .paddingBottom(d => d.depth === 1 && d.children && d.y1 - d.y0 > 6 ? 2 : 0)
         .round(true)(raiz);
 
       atualizarResumo(raiz);
@@ -1083,7 +1089,60 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
           formatarEuroUnid(totalAgregado)
         })`);
 
-      const grelha = svg.append("g").attr("transform", `translate(0, ${margem.topo})`);
+      // Só o quadrado exterior do treemap tem cantos arredondados: cada bloco arredonda
+      // apenas os cantos que tocam num canto exterior, com um raio que desconta o recuo
+      // (padding), para as curvas ficarem concêntricas
+      const RAIO_EXTERIOR = 16;
+
+      function raiosDosCantos(d) {
+        const raio = (dx, dy) => {
+          const r = RAIO_EXTERIOR - Math.max(dx, dy);
+          return r >= 1 ? r : 0;
+        };
+        const esq = d.x0, dir = largura - d.x1, cima = d.y0, baixo = alturaArea - d.y1;
+        const limite = Math.min(d.x1 - d.x0, d.y1 - d.y0) / 2;
+
+        return [raio(esq, cima), raio(dir, cima), raio(dir, baixo), raio(esq, baixo)]
+          .map(r => Math.min(r, limite));
+      }
+
+      // retângulo w×h com raios próprios em cada canto: [sup. esq., sup. dir., inf. dir., inf. esq.]
+      function retanguloCantos(w, h, [a, b, c, e]) {
+        return `M${a},0 H${w - b}` + (b ? ` A${b},${b} 0 0 1 ${w},${b}` : "") +
+               ` V${h - c}` + (c ? ` A${c},${c} 0 0 1 ${w - c},${h}` : "") +
+               ` H${e}` + (e ? ` A${e},${e} 0 0 1 0,${h - e}` : "") +
+               ` V${a}` + (a ? ` A${a},${a} 0 0 1 ${a},0` : "") + " Z";
+      }
+
+      // Blocos muito finos num canto não têm espaço para o raio: este recorte com a mesma
+      // curva exterior apara só esses (os outros já ficam dentro da curva)
+      svg.append("defs")
+        .append("clipPath")
+          .attr("id", "recorte-treemap-idf")
+        .append("rect")
+          .attr("width", largura)
+          .attr("height", alturaArea)
+          .attr("rx", RAIO_EXTERIOR);
+
+      const grelha = svg.append("g")
+        .attr("transform", `translate(0, ${margem.topo})`)
+        .attr("clip-path", "url(#recorte-treemap-idf)");
+
+      // Corta o texto com "…" até caber na largura disponível (medida real, não estimada)
+      function ajustarTexto(sel, larguraMax) {
+        const el = sel.node();
+        const original = el.textContent;
+        if (!el.getComputedTextLength || el.getComputedTextLength() <= larguraMax) return true;
+
+        let n = original.replace(/…$/, "").length;
+        while (n > 1) {
+          n--;
+          el.textContent = original.slice(0, n).trimEnd() + "…";
+          if (el.getComputedTextLength() <= larguraMax) return true;
+        }
+        sel.remove();
+        return false;
+      }
 
       const nos = grelha.selectAll("g.no-idf")
         .data(raiz.descendants().filter(d => d.depth > 0), d => d.data.codigo)
@@ -1130,9 +1189,9 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
                     : clarear(base);
         const fg = corDoTextoSobre(fundo);
 
-        g.append("rect")
-          .attr("width", w)
-          .attr("height", h)
+        g.append("path")
+          .attr("class", "forma-idf")
+          .attr("d", retanguloCantos(w, h, raiosDosCantos(d)))
           .attr("fill", fundo)
           .attr("stroke", itemFixado && itemFixado.codigo === d.data.codigo
             ? CORES.titulo
@@ -1147,8 +1206,8 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
           const titulo = d.data.nivel === 1 ? nomeDivisao(d.data.codigo) : d.data.designacao;
           const max = Math.floor((w - 10) / 6.4);
 
-          if (max >= 4) {
-            g.append("text")
+          if (max >= 4 && h >= ALTURA_TITULO + 12) {
+            const cab = g.append("text")
               .attr("x", 6)
               .attr("y", 15)
               .attr("fill", fg)
@@ -1160,6 +1219,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
                 max,
                 1
               )[0]);
+            ajustarTexto(cab, w - 12);
           }
           return;
         }
@@ -1184,12 +1244,12 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
         const txt = g.append("g").attr("opacity", pertence(d) ? 1 : 0.3);
 
         linhas.forEach((t, i) =>
-          txt.append("text")
+          ajustarTexto(txt.append("text")
             .attr("x", 6)
             .attr("y", 4 + tam + i * lh)
             .attr("fill", fg)
             .attr("font-size", tam)
-            .text(t));
+            .text(t), w - 12));
 
         if (comValor) {
           txt.append("text")
@@ -1199,6 +1259,9 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
             .attr("font-size", tam)
             .attr("font-weight", 900)
             .text(formatarEuroUnid(d.data.eur));
+          // um valor cortado ("1 2…") enganaria: se não couber, fica só no tooltip
+          const valor = txt.select("text:last-child").node();
+          if (valor.getComputedTextLength && valor.getComputedTextLength() > w - 12) valor.remove();
         }
       });
 

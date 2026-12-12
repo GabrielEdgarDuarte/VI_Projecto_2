@@ -955,7 +955,7 @@ footer {
   pointer-events: none;
 }
 
-.no-idf:focus-visible rect {
+.no-idf:focus-visible .forma-idf {
   stroke: var(--ttl);
   stroke-width: 3;
 }
