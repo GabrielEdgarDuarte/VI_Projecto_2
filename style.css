@@ -882,7 +882,9 @@ footer {
   color: var(--tot);
 }
 
-.badge-ano-2022 {
+/* .badge-fonte: a mesma pílula, com a fonte de cada um dos outros gráficos */
+.badge-ano-2022,
+.badge-fonte {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
@@ -899,7 +901,8 @@ footer {
   white-space: nowrap;
 }
 
-.badge-ano-2022::before {
+.badge-ano-2022::before,
+.badge-fonte::before {
   content: "";
   width: 9px;
   height: 9px;
@@ -958,4 +961,14 @@ footer {
 .no-idf:focus-visible .forma-idf {
   stroke: var(--ttl);
   stroke-width: 3;
+}
+
+/* a fonte pode ser mais longa que o ano: deixa partir a linha em vez de sair da coluna */
+.badge-fonte {
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.badge-fonte::before {
+  flex: none;
 }
