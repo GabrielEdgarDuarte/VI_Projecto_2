@@ -955,7 +955,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
     let divisaoAtiva = TODAS;
     let itemFixado = null;
 
-    // O treemap só se "constrói" quando o utilizador chega a ele (ver o fim desta função)
+    // O treemap só se "constrói" quando o utilizador chega a ele, sempre que lá chega (ver o fim desta função)
     let jaVisto = false;
 
     // Animação "construir uma parede": os blocos aparecem um a um, do maior para o menor
@@ -1359,14 +1359,21 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022) {
     renderizar(true);
     window.addEventListener("resize", () => renderizar(false));
 
-    // Constrói a parede na primeira vez que o treemap aparece no ecrã
+    // Constrói a parede sempre que o treemap volta ao ecrã: quando sai por completo,
+    // os blocos são escondidos, para a animação repetir na próxima entrada
     const observador = new IntersectionObserver(entradas => {
-      if (!entradas[0].isIntersecting) return;
+      const { intersectionRatio, isIntersecting } = entradas[0];
 
-      jaVisto = true;
-      observador.disconnect();
-      renderizar(true);
-    }, { threshold: 0.3 });
+      if (!jaVisto && isIntersecting && intersectionRatio >= 0.3) {
+        jaVisto = true;
+        renderizar(true);
+      } else if (jaVisto && !isIntersecting) {
+        jaVisto = false;
+        d3.select(svgEl).selectAll("g.no-idf")
+          .interrupt()
+          .style("opacity", 0);
+      }
+    }, { threshold: [0, 0.3] });
 
     observador.observe(svgEl);
   }
