@@ -14,10 +14,32 @@ function lerPordata(texto) {
   const i0 = linhas.findIndex((l, i) => (l[0] ?? "").trim() === "" && linhas[i + 1] && ehAno(linhas[i + 1][0]));
   if (i0 < 0) throw new Error("cabeçalho PORDATA não encontrado");
 
+  // Cabeçalho: sobe da última linha de títulos enquanto as linhas acima começarem vazias
+  // (a linha "Anos" e o título do quadro ficam de fora). Em cabeçalhos de 2 níveis, o grupo
+  // ("Não duradouros") é repetido para as colunas seguintes e o nome fica "Grupo · Coluna".
+  const cabecalho = [linhas[i0]];
+  for (let k = i0 - 1; k >= 0 && (linhas[k][0] ?? "").trim() === "" && linhas[k].slice(1).some(c => c.trim()); k--) {
+    if (linhas[k].slice(1).some(c => c.trim().length > 60)) break;      // título do quadro
+    cabecalho.unshift(linhas[k]);
+  }
+
   const colunas = [];
-  linhas[i0].forEach((nome, j) => {
-    if (j > 0 && nome.trim()) colunas.push([j, nome.trim()]);
-  });
+  const largura = Math.max(...cabecalho.map(l => l.length));
+  const ultimoGrupo = cabecalho.map(() => "");
+
+  for (let j = 1; j < largura; j++) {
+    const partes = cabecalho.map((linha, n) => {
+      const valor = (linha[j] ?? "").trim();
+      if (n < cabecalho.length - 1) {          // níveis de grupo: repete para a direita
+        if (valor) ultimoGrupo[n] = valor;
+        return ultimoGrupo[n];
+      }
+      return valor;
+    });
+    const nome = partes.filter(Boolean).join(" · ");
+    // há coluna de dados onde alguma linha do cabeçalho tem texto nessa posição
+    if (nome && cabecalho.some(linha => (linha[j] ?? "").trim())) colunas.push([j, nome]);
+  }
 
   const numero = texto => {
     const achado = String(texto ?? "").match(/\d[\d.]*(?:,\d+)?/);
@@ -37,17 +59,25 @@ function lerPordata(texto) {
   return dados;
 }
 
+// ---------------------------------------------------------------------------------------------
 // CSV do IPC (preços constantes, base 2025), na pasta data/.
-// O site procura estes nomes por ordem e reconhece cada ficheiro pelo CONTEÚDO (não pelo nome),
-// por isso funcionam os nomes curtos recomendados, os nomes do PORDATA e as cópias com sufixo _1.
+// O site NÃO depende dos nomes dos ficheiros: lê a lista da pasta (Live Server mostra-a) ou, se isso
+// não for possível, tenta os nomes conhecidos, e reconhece cada CSV pelo CONTEÚDO.
+// Se preferir, escreva aqui os nomes exatos (relativos a data/), por exemplo: ["o meu ficheiro.csv"]
+// ---------------------------------------------------------------------------------------------
+const EXTRAS_IPC = [];
+
 const BASES_IPC = [
   "IPC_Consumo-das-famílias-por-tipo-de-bens-e-serviços-1995-2026_PORDATA_xlsx_-_Quadro",
+  "IPC_Consumo-das-famílias-total-duradouro-e-não-duradouro_xlsx_-_Quadro",
   "IPC_Salário-mínimo-nacional-1995-2026_PORDATA_xlsx_-_Quadro"
 ];
-const SUFIXOS_IPC = ["", "_1", "_1_", "_1__1", "_1_1", "_2"];
+// o navegador acrescenta " (1)" às cópias; alguns sistemas trocam-no por "_1" ou "_1_"
+const SUFIXOS_IPC = ["", " (1)", " (2)", "(1)", "_1", "_1_", "_1__1", "_1_1", "_2"];
 
 const CANDIDATOS_IPC = [
-  "ipc_consumo.csv", "ipc_agregado.csv", "ipc_salario.csv",
+  "ipc_consumo.csv", "ipc_duradouros.csv", "ipc_salario.csv",
+  ...EXTRAS_IPC,
   ...BASES_IPC.flatMap(base => SUFIXOS_IPC.flatMap(sufixo => {
     const nome = `${base}${sufixo}.csv`;
     const decomposto = nome.normalize("NFD");        // alguns sistemas guardam os acentos decompostos
@@ -55,44 +85,90 @@ const CANDIDATOS_IPC = [
   }))
 ];
 
+// Lê um CSV como texto: UTF-8 e, se o ficheiro tiver sido guardado noutra codificação (Excel), Windows-1252
+async function lerTextoCSV(url) {
+  const resposta = await fetch(url);
+  if (!resposta.ok) throw new Error(`${resposta.status} ${url}`);
+  const bytes = await resposta.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch (erro) {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
+// Nomes dos CSV que existem em data/ (só funciona se o servidor mostrar a listagem da pasta)
+async function listarPastaData() {
+  try {
+    const resposta = await fetch("data/");
+    if (!resposta.ok) return [];
+    const html = await resposta.text();
+    const base = new URL("data/", document.baseURI);
+    const urls = [...html.matchAll(/href\s*=\s*["']([^"'?#]+\.csv)["']/gi)].map(m => new URL(m[1], base).href);
+    return [...new Set(urls)];
+  } catch (erro) {
+    return [];
+  }
+}
+
 function tipoIPC(dados) {
   const c = dados.columns;
   if (c.includes("Salário mínimo geral")) return "salario";
-  if (c.includes("Bebidas alcoólicas, tabaco e narcóticos")) return "consumo";   // 13 categorias
-  if (c.includes("Total") && c.includes("Vestuário e calçado")) return "agregado"; // média por agregado
+  if (c.includes("Bebidas alcoólicas, tabaco e narcóticos")) return "consumo";        // 13 categorias
+  if (c.includes("Não duradouros · Total") && c.includes("Duradouros")) return "duradouros"; // total, não duradouros e duradouros
   return null;
 }
 
 async function carregarIPC() {
   const achados = {};
+  const relatorio = { listagem: [], tentados: [], lidos: {}, ignorados: [], falta: [] };
 
-  for (const nome of CANDIDATOS_IPC) {
-    if (achados.consumo && achados.agregado && achados.salario) break;
+  const listados = await listarPastaData();
+  relatorio.listagem = listados.map(u => decodeURIComponent(u.split("/").pop()));
+
+  // com listagem usam-se os nomes reais; sem ela, os nomes conhecidos
+  const urls = listados.length
+    ? [...listados, ...EXTRAS_IPC.map(n => encodeURI("data/" + n))]
+    : CANDIDATOS_IPC.map(n => encodeURI("data/" + n));
+
+  for (const url of urls) {
+    if (achados.consumo && achados.duradouros && achados.salario) break;
+    relatorio.tentados.push(decodeURIComponent(url.split("/").pop()));
 
     try {
-      const dados = lerPordata(await d3.text(encodeURI("data/" + nome)));
+      const dados = lerPordata(await lerTextoCSV(url));
       const tipo = tipoIPC(dados);
-      if (tipo && !achados[tipo]) achados[tipo] = { dados, nome };
+      const nome = decodeURIComponent(url.split("/").pop());
+
+      if (tipo && !achados[tipo]) {
+        achados[tipo] = { dados, nome };
+        relatorio.lidos[tipo] = nome;
+      } else {
+        relatorio.ignorados.push(nome);
+      }
     } catch (erro) {
-      // este nome não existe na pasta data/ (ou não é um CSV do PORDATA): tenta o seguinte
+      // não existe com este nome, ou não é um CSV do PORDATA: segue para o seguinte
     }
   }
 
-  const falta = ["consumo", "agregado", "salario"].filter(tipo => !achados[tipo]);
-  if (falta.length) {
-    console.warn(`IPC: não encontrei em data/ o(s) CSV de: ${falta.join(", ")}. ` +
-                 "Nomes recomendados: ipc_consumo.csv, ipc_agregado.csv, ipc_salario.csv");
+  relatorio.falta = ["consumo", "duradouros", "salario"].filter(tipo => !achados[tipo]);
+  window.cabazIPC = relatorio;      // para diagnóstico: escreva  cabazIPC  na consola do navegador (F12)
+
+  if (relatorio.falta.length) {
+    console.warn("IPC: não reconheci o CSV de:", relatorio.falta.join(", "),
+                 "\nPasta data/ (listagem):", relatorio.listagem.length ? relatorio.listagem : "indisponível neste servidor",
+                 "\nRecomendado: ipc_consumo.csv, ipc_duradouros.csv, ipc_salario.csv");
   }
+  console.info("IPC: ficheiros reconhecidos →", relatorio.lidos);
 
-  // sem o consumo ou o salário não há vista a preços constantes; o agregado é opcional
-  if (!achados.consumo || !achados.salario) return null;
-
-  console.info("IPC: ficheiros lidos →", Object.fromEntries(Object.entries(achados).map(([t, a]) => [t, a.nome])));
+  // O consumo (13 categorias) é indispensável. Os outros dois têm reserva:
+  // duradouros/não duradouros e salário são deflacionados com o fator do total (IPC ÷ corrente).
+  if (!achados.consumo) return null;
 
   return {
-    consumo:  achados.consumo.dados,
-    agregado: achados.agregado ? achados.agregado.dados : [],
-    salario:  achados.salario.dados
+    consumo:    achados.consumo.dados,
+    duradouros: achados.duradouros ? achados.duradouros.dados : [],
+    salario:    achados.salario ? achados.salario.dados : []
   };
 }
 
@@ -379,7 +455,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
     if (!dadosIPC) return null;
 
     try {
-      const { consumo, agregado, salario } = dadosIPC;
+      const { consumo, duradouros: tabelaDur, salario } = dadosIPC;
 
       // 13 categorias a preços constantes (só os anos em que as 13 existem: 1995–2024)
       const anosComCategorias = new Set(dadosCategorias.map(d => d.ano));
@@ -389,14 +465,29 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
       cats.columns = ["ano", ...categorias];
       if (!cats.length) throw new Error("categorias do IPC não correspondem às do consumo");
 
-      // Barras: o total vem do PORDATA; o PORDATA não publica o total duradouros / não duradouros
-      // a preços constantes, por isso estes dois usam o mesmo fator do total (IPC ÷ corrente)
+      // Barras: total, não duradouros e duradouros a preços constantes, direto do PORDATA.
+      // Se algum ano faltar nesse ficheiro, usa-se o fator do total (IPC ÷ corrente) como reserva.
       const totalReal = new Map(consumo.filter(d => d.Total != null).map(d => [d.ano, d.Total]));
+      const porAno = new Map(tabelaDur.map(d => [d.ano, d]));
       const escalar = (valor, fator) => typeof valor === "number" ? valor * fator : valor;
 
       const barras = dadosDuradouros
         .filter(d => totalReal.has(d.ano))
         .map(d => {
+          const real = porAno.get(d.ano);
+
+          if (real && real["Não duradouros · Total"] != null && real.Duradouros != null) {
+            return {
+              ...d,
+              total:          real.Total ?? totalReal.get(d.ano),
+              nao_duradouros: real["Não duradouros · Total"],
+              duradouros:     real.Duradouros,
+              alimentacao:    real["Não duradouros · Alimentação, bebidas e tabaco"] ?? null,
+              vestuario:      real["Não duradouros · Vestuário e calçado"] ?? null,
+              outros:         real["Não duradouros · Outros"] ?? null
+            };
+          }
+
           const fator = totalReal.get(d.ano) / d.total;
           return {
             ...d,
@@ -409,14 +500,22 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
           };
         });
 
-      const salarioReal = salario
+      let salarioReal = salario
         .filter(d => d.ano <= 2025 && d["Salário mínimo geral"] != null)
         .map(d => ({ ano: d.ano, salario_minimo: d["Salário mínimo geral"] }));
+
+      // reserva: sem o CSV do salário, deflaciona-se o salário corrente com o fator do consumo (IPC ÷ corrente)
+      if (!salarioReal.length) {
+        const nominalPorAno = new Map(dadosDuradouros.map(d => [d.ano, d.total]));
+        salarioReal = salariosNominais
+          .filter(d => totalReal.has(d.ano) && nominalPorAno.get(d.ano))
+          .map(d => ({ ano: d.ano, salario_minimo: d.salario_minimo * totalReal.get(d.ano) / nominalPorAno.get(d.ano) }));
+        console.info("IPC: salário mínimo real calculado a partir do corrente (CSV do salário não encontrado).");
+      }
 
       return {
         categorias: cats,
         barras,
-        agregado: new Map(agregado.map(d => [d.ano, d])),   // despesa média por agregado familiar
         salario: salarioReal
       };
     } catch (erro) {
@@ -449,22 +548,12 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
     return palco ? palco.dataset.modo : "geral";
   }
 
-  // Despesa média por agregado familiar (só existe a preços constantes: ficheiro «Quadro_1_»)
-  function textoAgregado(ano, categoria) {
-    if (!usaIPC()) return "";
-    const registo = IPC.agregado.get(ano);
-    const valor = registo ? registo[categoria ?? "Total"] : null;
-    return valor == null ? "" : `Por agregado familiar: <b>${formatarEuroUnid(valor)}</b>/ano`;
-  }
-
   function atualizarQuadranteConsumo(ano) {
     const modo = modoConsumoAtual();
     const el = d3.select("#quadrante-consumo");
 
-    const montar = (cor, titulo, anoTxt, destaque, meta, agregado) => {
-      const rodape = agregado
-        ? `${agregado} · preços de ${BASE_IPC} (IPC)`
-        : (usaIPC() ? `Valores a preços de ${BASE_IPC} (IPC).` : "");
+    const montar = (cor, titulo, anoTxt, destaque, meta) => {
+      const rodape = usaIPC() ? `Valores a preços de ${BASE_IPC} (IPC).` : "";
 
       el.style("border-left", `4px solid ${cor}`).html(`
         <div class="qd-topo">
@@ -491,7 +580,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
           `${nomeDoGrupo(categoriaSelecionada)} ·
            ${formatarPercent(valor / total)} do consumo total (${formatarEuros(total)}).
            Clique novamente para limpar.`,
-          textoAgregado(linha.ano, categoriaSelecionada)
+          ""
         );
       } else {
         montar(
@@ -501,7 +590,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
           formatarEuros(total),
           `Nenhuma categoria selecionada.
            Clique numa camada do gráfico para ver os detalhes.`,
-          textoAgregado(linha.ano, null)
+          ""
         );
       }
       return;
@@ -536,7 +625,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
          (${formatarPercent(linhaBarras.nao_duradouros / linhaBarras.total)}) ·
          Duradouros: ${formatarEuros(linhaBarras.duradouros)}
          (${formatarPercent(linhaBarras.duradouros / linhaBarras.total)}).`,
-        textoAgregado(linhaBarras.ano, null)
+        ""
       );
     }
   }
@@ -1572,7 +1661,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
           itemFixado = null;
           renderizar(true);
         },
-        placeholder: () => "Pesquisar categoria (vazio = todas)"
+        placeholder: () => "Pesquisar categoria (Geral)"
       });
     }
 
@@ -1762,7 +1851,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
       },
       placeholder: () => modo() === "detalhado"
         ? "Pesquisar categoria (ex.: saúde, transportes)"
-        : "Pesquisar grupo (ex.: duradouros, vestuário)"
+        : "Pesquisar grupo (duradouros e não duradouros)"
     });
 
     // ao mudar Geral/Detalhado, as opções mudam
@@ -1960,7 +2049,11 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
         grupo.querySelectorAll("button").forEach(botao => {
           botao.setAttribute("aria-pressed", (botao.dataset.precos === "constantes") === precosConstantes);
         });
-        grupo.querySelector(".ap-nota").textContent = precosConstantes ? NOTAS.constantes : NOTAS.correntes;
+        const nota = grupo.querySelector(".ap-nota");
+        nota.classList.toggle("erro", !IPC);
+        nota.textContent = !IPC
+          ? "«Sem inflação» indisponível: não encontrei o CSV do IPC (ipc_consumo.csv) na pasta data/. Veja a consola (F12)."
+          : (precosConstantes ? NOTAS.constantes : NOTAS.correntes);
       });
 
       // redesenha os gráficos ao ano em que estão (barras também atualiza o salário mínimo)

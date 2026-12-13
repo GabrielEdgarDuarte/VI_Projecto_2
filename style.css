@@ -1308,7 +1308,7 @@ footer {
 }
 
 .ap-botoes button[aria-pressed="true"] {
-  background: var(--ttl);
+  background: #276B06;
   color: var(--fundo);
 }
 
@@ -1468,4 +1468,10 @@ footer {
   .painel .lado {
     max-height: none;
   }
+}
+
+
+.ap-nota.erro {
+  color: #b3261e;
+  font-weight: 700;
 }
