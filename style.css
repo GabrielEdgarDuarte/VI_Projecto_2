@@ -914,34 +914,6 @@ footer {
   color: var(--tot);
 }
 
-/* .badge-fonte: a mesma pílula, com a fonte de cada um dos outros gráficos */
-.badge-ano-2022,
-.badge-fonte {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: var(--ttl);
-  color: var(--fundo);
-  border: 2px solid var(--du);
-  font-family: var(--titulo-fonte);
-  font-size: .75rem;
-  letter-spacing: .05em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.badge-ano-2022::before,
-.badge-fonte::before {
-  content: "";
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--du);
-}
-
 .idf-resumo-2022 b {
   color: var(--ttl);
 }
@@ -960,17 +932,6 @@ footer {
   stroke: var(--ttl);
   stroke-width: 3;
 }
-
-/* a fonte pode ser mais longa que o ano: deixa partir a linha em vez de sair da coluna */
-.badge-fonte {
-  white-space: normal;
-  line-height: 1.4;
-}
-
-.badge-fonte::before {
-  flex: none;
-}
-
 
 /* =========================================================
    AJUSTES DE LAYOUT (baseados no layout base)
@@ -1308,7 +1269,7 @@ footer {
 }
 
 .ap-botoes button[aria-pressed="true"] {
-  background: #276B06;
+  background: var(--ttl);
   color: var(--fundo);
 }
 
@@ -1415,12 +1376,6 @@ footer {
   border-radius: 3px;
 }
 
-/* o selo do ano (treemap) ocupa o lugar do seletor Geral/Detalhado */
-.painel .lado > .badge-ano-2022 {
-  padding: 5px 12px;
-  font-size: .68rem;
-}
-
 /* «Com inflação / Sem inflação»: canto direito do gráfico */
 .grafico.com-texto {
   position: relative;
@@ -1474,4 +1429,112 @@ footer {
 .ap-nota.erro {
   color: #b3261e;
   font-weight: 700;
+}
+
+
+/* =========================================================
+   AJUSTES 6 — títulos verdes, rodapés de fonte, ano fixo do treemap
+   ========================================================= */
+:root {
+  --verde-titulo: #276B06;
+}
+
+/* a primeira peça da coluna esquerda encosta ao topo */
+.painel .lado > :first-child {
+  margin-top: 0;
+}
+
+/* cabeçalho do gráfico 3: título à esquerda, ano fixo à direita */
+.cabeca-grafico {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex: none;
+  margin-bottom: 8px;
+}
+
+.titulo-chart {
+  flex: 1;
+  max-width: 62ch;
+  font-family: "Kufam", system-ui, sans-serif;
+  font-size: clamp(.95rem, 1.35vw, 1.2rem);
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--verde-titulo);
+}
+
+/* mesmo tamanho e fonte do ano da régua do tempo (#barra-tempo .num) */
+.ano-fixo {
+  flex: none;
+  font-family: var(--titulo-fonte);
+  font-size: clamp(1.35rem, 2.8vw, 1.95rem);
+  line-height: 1.05;
+  color: var(--ttl);
+  min-width: 4.4ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* rodapé com a fonte dos dados */
+.fonte-grafico {
+  flex: none;
+  margin-top: 8px;
+  font-size: .72rem;
+  line-height: 1.45;
+  color: var(--txt);
+}
+
+
+/* =========================================================
+   AJUSTES 7 — referência LAYOUT-BASE-V02.pdf
+   ========================================================= */
+
+/* linha do título da secção: título à esquerda, ano fixo à direita */
+.stage .titulo-linha {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+
+.stage .titulo-linha h2.titulo-grafico {
+  grid-column: auto;
+}
+
+/* título do gráfico: Kufam, negrito, #276B06, por cima do gráfico */
+.titulo-chart {
+  flex: 1 1 320px;
+  max-width: 62ch;
+  font-family: "Kufam", system-ui, sans-serif;
+  font-size: clamp(1rem, 1.45vw, 1.3rem);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--verde-titulo);
+}
+
+.cabeca-grafico {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+/* alternador no cabeçalho: botões em cima, nota por baixo, tudo à direita */
+.alternador-precos.no-canto {
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 4px;
+  margin: 0 0 0 auto;
+}
+
+.alternador-precos.no-canto .ap-nota {
+  max-width: 30ch;
+}
+
+/* rodapé com a fonte: à direita, como no PDF */
+.fonte-grafico {
+  text-align: right;
+  font-weight: 700;
+  color: var(--txt);
 }

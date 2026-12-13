@@ -217,7 +217,8 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
   };
 
   const LARGURA = 900;
-  const LARGURA_BOLHAS = 500;
+  const LARGURA_BOLHAS = 880;
+  const ALTURA_BOLHAS  = 520;
   const ALTURA  = 460;
 
   const OPACIDADE_APAGADO       = 0.15;
@@ -876,17 +877,45 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
      7) GRÁFICO 2 — BOLHAS
      ===================================================================== */
   function criarGraficoBolhas() {
-    const svg = prepararSVG("svg-bolhas").attr("viewBox", `0 0 ${LARGURA_BOLHAS} ${ALTURA}`);
+    const svg = prepararSVG("svg-bolhas").attr("viewBox", `0 0 ${LARGURA_BOLHAS} ${ALTURA_BOLHAS}`);
 
-    const LADO = ALTURA - 20;
-    const grupo = svg.append("g")
-      .attr("transform", `translate(${(LARGURA_BOLHAS - LADO) / 2}, 10)`);
+    const LADO = ALTURA_BOLHAS - 20;
+    const grupo = svg.append("g");
 
     const empacotar = d3.pack()
       .size([LADO, LADO])
       .padding(4);
 
     const RAIO_MINIMO_PARA_TEXTO = 26;
+
+    /* Layout em "elipse": parte do empacotamento circular, espalha-o na horizontal e relaxa-o com
+       forças (sem sobreposição) para as bolhas aproveitarem a largura do gráfico; no fim, tudo é
+       escalado de forma uniforme para caber na caixa. Resultado: bolhas bem maiores. */
+    function posicionarBolhas(hierarquia) {
+      const MARGEM = 8;
+      const caixaL = LARGURA_BOLHAS - 2 * MARGEM;
+      const caixaA = ALTURA_BOLHAS - 2 * MARGEM;
+      const esticar = caixaL / caixaA;
+      const c = LADO / 2;
+
+      const nos = empacotar(hierarquia).leaves()
+        .map(b => ({ data: b.data, r: b.r, x: c + (b.x - c) * esticar, y: b.y }));
+
+      d3.forceSimulation(nos)
+        .force("x", d3.forceX(c).strength(0.05))
+        .force("y", d3.forceY(c).strength(0.16))
+        .force("colisao", d3.forceCollide(n => n.r + 3).iterations(3))
+        .stop()
+        .tick(300);
+
+      const x0 = d3.min(nos, n => n.x - n.r), x1 = d3.max(nos, n => n.x + n.r);
+      const y0 = d3.min(nos, n => n.y - n.r), y1 = d3.max(nos, n => n.y + n.r);
+      const k  = Math.min(caixaL / (x1 - x0), caixaA / (y1 - y0));
+      const dx = LARGURA_BOLHAS / 2 - k * (x0 + x1) / 2;
+      const dy = ALTURA_BOLHAS  / 2 - k * (y0 + y1) / 2;
+
+      return nos.map(n => ({ data: n.data, r: n.r * k, x: n.x * k + dx, y: n.y * k + dy }));
+    }
 
     const estaApagada = categoria => categoriaSelecionada && categoriaSelecionada !== categoria;
 
@@ -904,7 +933,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
         children: categorias.map(categoria => ({ categoria, valor: linha[categoria] }))
       }).sum(d => d.valor);
 
-      const bolhasDados = empacotar(hierarquia).leaves();
+      const bolhasDados = posicionarBolhas(hierarquia);
 
       const bolhas = grupo.selectAll("g.bolha")
         .data(bolhasDados, b => b.data.categoria);
@@ -952,7 +981,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
 
         texto
           .attr("fill", corDoTextoSobre(corDaCategoria(categoria)))
-          .attr("font-size", limitar(b.r / 3.2, 8, 10))// Tamanho da Fonte
+          .attr("font-size", limitar(b.r / 3.4, 9, 12))// Tamanho da Fonte
           .attr("opacity", estaApagada(categoria) ? OPACIDADE_LINHA_APAGADA : 1)
           .style("display", b.r > RAIO_MINIMO_PARA_TEXTO ? null : "none");
 
@@ -1379,7 +1408,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
       const largura = Math.max(320, svgEl.clientWidth || window.innerWidth * 0.6);
       const altura = Math.max(360, svgEl.clientHeight || window.innerHeight * 0.7);
       const estreito = largura < 760;
-      const margem = { topo: 34, fundo: 8 };   // a legenda passou para a coluna da esquerda
+      const margem = { topo: 6, fundo: 6 };   // legenda e título estão no HTML
       const alturaArea = altura - margem.topo - margem.fundo;
 
       const raiz = d3.hierarchy(construirArvore(divisaoAtiva))
@@ -1408,14 +1437,8 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
 
       svg.selectAll("*").remove();
 
-      svg.append("text")
-        .attr("x", 4)
-        .attr("y", 20)
-        .attr("fill", CORES.texto)
-        .attr("font-size", 12)
-        .text(`Área proporcional à despesa total anual média por agregado (total: ${
-          formatarEuroUnid(totalAgregado)
-        })`);
+      const tituloTotal = document.getElementById("idf-total-titulo");
+      if (tituloTotal) tituloTotal.textContent = formatarEuroUnid(totalAgregado);
 
       // Só o quadrado exterior do treemap tem cantos arredondados: cada bloco arredonda
       // apenas os cantos que tocam num canto exterior, com um raio que desconta o recuo
@@ -1851,7 +1874,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
       },
       placeholder: () => modo() === "detalhado"
         ? "Pesquisar categoria (ex.: saúde, transportes)"
-        : "Pesquisar grupo (duradouros e não duradouros)"
+        : "Pesquisar grupo (ex.: duradouros, vestuário)"
     });
 
     // ao mudar Geral/Detalhado, as opções mudam

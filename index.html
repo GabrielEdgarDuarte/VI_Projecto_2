@@ -78,12 +78,7 @@
   </div></section>
 
   <!-- ===================== GERAL (barras) / DETALHADO (área empilhada) ===================== -->
-  <section class="chap" data-grafico="barras area"><div class="stage painel com-titulo" data-modo="geral">
-    <!-- Título do gráfico: ocupa a largura toda, acima das duas colunas -->
-    <p class="texto-grafico titulo-grafico">Consumo das famílias em <b>milhões de euros</b>:
-       <b style="color:var(--tot)">total</b> (linha),
-       <b style="color:var(--nd)">não duradouros</b> e
-       <b style="color:var(--du)">duradouros</b>.</p>
+  <section class="chap" data-grafico="barras area"><div class="stage painel" data-modo="geral">
     <div class="lado">
       <div class="seletor" role="group" aria-label="Tipo de visualização">
         <button type="button" data-modo="geral" aria-pressed="true">Geral</button>
@@ -117,6 +112,8 @@
 
     </div>
     <div class="grafico com-texto">
+      <div class="cabeca-grafico">
+        <div class="titulo-chart">Evolução anual do consumo das famílias: total (linha), não duradouros e duradouros.</div>
       <!-- Com / sem inflação (preços correntes × IPC): canto direito do gráfico -->
       <div class="alternador-precos no-canto" role="group" aria-label="Valores com ou sem inflação">
         <div class="ap-nota" aria-live="polite"></div>
@@ -125,9 +122,11 @@
           <button type="button" data-precos="constantes" aria-pressed="false">Sem inflação</button>
         </div>
       </div>
+      </div>
       <div class="yr" id="ano-barras"></div>
       <svg id="svg-barras"></svg>
       <svg id="svg-area"></svg>
+      <div class="fonte-grafico">Fontes/Entidades: INE, PORDATA<br>Última actualização: 2026-09-24</div>
     </div>
   </div></section>
 
@@ -157,6 +156,8 @@
       </div>
     </div>
     <div class="grafico com-texto">
+      <div class="cabeca-grafico">
+        <div class="titulo-chart">Peso de cada categoria no consumo das famílias: quanto maior a bolha, maior a despesa.</div>
       <!-- Com / sem inflação (preços correntes × IPC): canto direito do gráfico -->
       <div class="alternador-precos no-canto" role="group" aria-label="Valores com ou sem inflação">
         <div class="ap-nota" aria-live="polite"></div>
@@ -165,16 +166,20 @@
           <button type="button" data-precos="constantes" aria-pressed="false">Sem inflação</button>
         </div>
       </div>
+      </div>
       <div class="yr" id="ano-bolhas"></div>
       <svg id="svg-bolhas"></svg>
+      <div class="fonte-grafico">Fontes/Entidades: INE, PORDATA<br>Última actualização: 2026-09-24</div>
     </div>
   </div></section>
 
   <!-- ===================== TREEMAP IDF 2022 (EURO) ===================== -->
   <section class="idf-heatmap-sec" id="idf-2022" aria-labelledby="titulo-idf-2022"><div class="stage painel com-titulo">
-    <h2 class="titulo-grafico" id="titulo-idf-2022">Como são distribuídos esses custos, com mais detalhes?</h2>
+    <div class="titulo-linha">
+      <h2 class="titulo-grafico" id="titulo-idf-2022">Como são distribuídos esses custos, com mais detalhes?</h2>
+      <span class="ano-fixo" aria-label="Ano de referência: 2022">2022</span>
+    </div>
     <div class="lado">
-      <span class="badge-ano-2022" title="Ano de referência em destaque">Ano 2022 · IDF 2022/2023</span>
       <div class="legenda-fixa" id="idf-legenda" role="group" aria-label="Legenda"></div>
       <div class="pesquisa">
         <label for="busca-idf" class="so-leitor">Pesquisar categoria de despesa</label>
@@ -193,8 +198,12 @@
         <div class="sm-meta" id="st-meta"></div>
       </div>
     </div>
-    <div class="grafico">
+    <div class="grafico com-texto">
+      <div class="cabeca-grafico">
+        <div class="titulo-chart">Área proporcional à despesa total anual média por agregado (total: <span id="idf-total-titulo">—</span>)</div>
+      </div>
       <svg id="svg-heatmap-idf2022" role="img" aria-label="Treemap em euros da despesa anual média por agregado em 2022"></svg>
+      <div class="fonte-grafico">Fonte: Instituto Nacional de Estatística. Inquérito às Despesas das Famílias (IDF): 2022/2023.</div>
     </div>
   </div></section>
 
