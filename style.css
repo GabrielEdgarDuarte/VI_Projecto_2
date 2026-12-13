@@ -416,11 +416,11 @@ svg text {
   line-height: 1.35;
 }
 
-footer {
-  padding: 4vw 2.5vw;
-  font-size: .8rem;
-  color: var(--txt);
-}
+/* footer {
+ padding: 4vw 2.5vw;
+ font-size: .8rem;
+ color: var(--txt);
+} */
 
 @media (max-width: 900px) {
   .stage {
@@ -1300,7 +1300,7 @@ footer {
 }
 
 .quadrante-detalhe .qd-nota {
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 
@@ -1314,7 +1314,7 @@ footer {
   margin: 0;
   max-width: none;
   font-family: inherit;
-  font-weight: 400;
+  font-weight: 600;
   font-size: clamp(1.25rem, 2.2vw, 1.85rem);
   line-height: 1.3;
   color: var(--ttl);
@@ -1324,12 +1324,12 @@ footer {
   font-weight: 700;
 }
 
-/* coluna esquerda sem barra de rolagem: o espaço adapta-se à altura do ecrã */
+/* coluna esquerda: espaço */
 .painel .lado {
   --e1: clamp(10px, 1.9vh, 18px);
   --e2: clamp(14px, 3vh, 32px);
   gap: 0;
-  padding: 2px 6px 0 0;
+  padding: 40px 55px 0 0;
   overflow: visible;
 }
 
@@ -1396,7 +1396,7 @@ footer {
   text-align: right;
 }
 
-/* ecrãs pouco altos: textos mais curtos e linhas mais baixas, em vez de barra de rolagem */
+/* ecrãs mais altos*/
 @media (max-height: 820px) {
   .painel .lado > p.aux {
     display: -webkit-box;
@@ -1456,7 +1456,7 @@ footer {
 
 .titulo-chart {
   flex: 1;
-  max-width: 62ch;
+  max-width: 82ch;
   font-family: "Kufam", system-ui, sans-serif;
   font-size: clamp(.95rem, 1.35vw, 1.2rem);
   font-weight: 400;
@@ -1464,7 +1464,7 @@ footer {
   color: var(--verde-titulo);
 }
 
-/* mesmo tamanho e fonte do ano da régua do tempo (#barra-tempo .num) */
+/* ano 2022 em destaque na última seção (#barra-tempo .num) */
 .ano-fixo {
   flex: none;
   font-family: var(--titulo-fonte);
@@ -1504,12 +1504,12 @@ footer {
   grid-column: auto;
 }
 
-/* título do gráfico: Kufam, negrito, #276B06, por cima do gráfico */
+/* título do gráfico: Kufam, negrito, #276B06 */
 .titulo-chart {
   flex: 1 1 320px;
-  max-width: 62ch;
+  max-width: 82ch;
   font-family: "Kufam", system-ui, sans-serif;
-  font-size: clamp(1rem, 1.45vw, 1.3rem);
+  font-size: clamp(1rem, 1.05vw, 1.3rem);
   font-weight: 700;
   line-height: 1.3;
   color: var(--verde-titulo);
@@ -1520,7 +1520,7 @@ footer {
   align-items: flex-start;
 }
 
-/* alternador no cabeçalho: botões em cima, nota por baixo, tudo à direita */
+/* alternador no cabeçalho */
 .alternador-precos.no-canto {
   flex-direction: column-reverse;
   align-items: flex-end;
@@ -1532,7 +1532,7 @@ footer {
   max-width: 30ch;
 }
 
-/* rodapé com a fonte: à direita, como no PDF */
+/* rodapé com a fonte: à direita*/
 .fonte-grafico {
   text-align: right;
   font-weight: 700;
