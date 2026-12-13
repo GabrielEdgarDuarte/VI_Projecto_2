@@ -27,8 +27,7 @@
     <div class="barra-direita">
       <span class="num">1995</span>
       <div class="consumo-hint">
-        <span class="rotulo">Consumo</span>
-        <button class="gatilho" type="button" aria-label="Ver a lista de bens não duradouros e duradouros"><span class="triangulo"></span></button>
+        <button class="gatilho" type="button" aria-label="Consumo: passe o cursor para ver a lista de bens não duradouros e duradouros"><span class="rotulo">Consumo</span><span class="triangulo"></span></button>
         <div class="popover" role="tooltip">
           <div class="total">total</div>
           <div class="col nd"><h3>não duradouros</h3><ul id="lista-nd"></ul></div>
@@ -61,15 +60,10 @@
     <p>Clique nos dados em que queria saber mais detalhes para visualizar as informações.</p>
   </section>
 
-  <!-- ===================== GASTAMOS TRÊS VEZES E MEIA ===================== -->
-  <section class="intro">
-    <h2>Gastamos três vezes e meia mais do que em 1995</h2>
-  </section>
-
   <!-- ===================== VOLUME: 1995 · 2x · 2025 · 3x ===================== -->
-  <section class="vol" id="volume"><div class="stage">
+  <section class="vol" id="volume"><div class="stage com-titulo">
+    <h2 class="titulo-grafico">Gastamos <b>três vezes e meia</b> mais do que em 1995</h2>
     <div class="lado">
-      <span class="badge-fonte" title="Fonte dos dados deste gráfico">inserir fonte que é utilizada em cada gráfico</span>
       <p class="aux">Em 1995, as famílias portuguesas gastaram cerca de 58 mil milhões de euros em consumo; 
       em 2025, o valor ronda os 205 mil milhões, ou seja, quase três vezes e meia mais. Será que os portugueses passaram mesmo a 
       consumir mais, ou o consumo apenas ficou mais caro? Esta análise percorre três décadas de dados do PORDATA e do INE, 
@@ -84,9 +78,13 @@
   </div></section>
 
   <!-- ===================== GERAL (barras) / DETALHADO (área empilhada) ===================== -->
-  <section class="chap" data-grafico="barras area"><div class="stage" data-modo="geral">
+  <section class="chap" data-grafico="barras area"><div class="stage painel com-titulo" data-modo="geral">
+    <!-- Título do gráfico: ocupa a largura toda, acima das duas colunas -->
+    <p class="texto-grafico titulo-grafico">Consumo das famílias em <b>milhões de euros</b>:
+       <b style="color:var(--tot)">total</b> (linha),
+       <b style="color:var(--nd)">não duradouros</b> e
+       <b style="color:var(--du)">duradouros</b>.</p>
     <div class="lado">
-      <span class="badge-fonte" title="Fonte dos dados deste gráfico">inserir fonte que é utilizada em cada gráfico</span>
       <div class="seletor" role="group" aria-label="Tipo de visualização">
         <button type="button" data-modo="geral" aria-pressed="true">Geral</button>
         <button type="button" data-modo="detalhado" aria-pressed="false">Detalhado</button>
@@ -97,15 +95,36 @@
         <button type="button" class="item" data-serie="naoDuradouros"><i style="background:var(--nd)"></i>Não duradouros</button>
         <button type="button" class="item" data-serie="duradouros"><i style="background:var(--du)"></i>Duradouros</button>
       </div>
-      <p id="detalhe-area" class="so-detalhado"></p>
-      <p class="aux">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p>
+      <!-- Filtro de pesquisa: no Geral procura entre os grupos; no Detalhado, entre as 13 categorias -->
+      <div class="pesquisa" id="pesquisa-consumo">
+        <label for="busca-consumo" class="so-leitor">Pesquisar categoria de consumo</label>
+        <input id="busca-consumo" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false"
+               aria-controls="lista-busca" autocomplete="off" spellcheck="false" placeholder="Pesquisar categoria…">
+        <ul id="lista-busca" role="listbox" hidden></ul>
+      </div>
       <div id="quadrante-consumo" class="quadrante-detalhe" aria-live="polite"></div>
+      <p class="aux">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p>
+
+      <!-- Salário mínimo em sparkline: acompanha o ano do gráfico -->
+      <div class="spark-mini" id="spark-salario">
+        <div class="sm-topo">
+          <span class="sm-rotulo"><span id="sm-rotulo">Salário mínimo</span><small id="sm-nota"></small></span>
+          <span class="sm-valor" id="sm-valor">—</span>
+        </div>
+        <svg id="sm-svg" role="img" aria-label="Evolução do salário mínimo mensal de 1995 a 2025"></svg>
+        <div class="sm-meta" id="sm-meta"></div>
+      </div>
+
     </div>
     <div class="grafico com-texto">
-      <p class="texto-grafico">Consumo das famílias em <b>milhões de euros</b>:
-         <b style="color:var(--tot)">total</b> (linha),
-         <b style="color:var(--nd)">não duradouros</b> e
-         <b style="color:var(--du)">duradouros</b>. Clique numa cor para isolar.</p>
+      <!-- Com / sem inflação (preços correntes × IPC): canto direito do gráfico -->
+      <div class="alternador-precos no-canto" role="group" aria-label="Valores com ou sem inflação">
+        <div class="ap-nota" aria-live="polite"></div>
+        <div class="ap-botoes">
+          <button type="button" data-precos="correntes" aria-pressed="true">Com inflação</button>
+          <button type="button" data-precos="constantes" aria-pressed="false">Sem inflação</button>
+        </div>
+      </div>
       <div class="yr" id="ano-barras"></div>
       <svg id="svg-barras"></svg>
       <svg id="svg-area"></svg>
@@ -113,50 +132,69 @@
   </div></section>
 
   <!-- ===================== EM QUE GASTAMOS O DINHEIRO? (bolhas) ===================== -->
-  <section class="chap" data-grafico="bolhas"><div class="stage">
+  <section class="chap" data-grafico="bolhas"><div class="stage painel com-titulo">
+    <h2 class="titulo-grafico">Em que gastamos o dinheiro?</h2>
     <div class="lado">
-      <h2>Em que gastamos o dinheiro?</h2>
-      <span class="badge-fonte" title="Fonte dos dados deste gráfico">inserir fonte que é utilizada em cada gráfico</span>
-      <p id="detalhe-bolhas"></p>
-      <p class="aux">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p>
+      <div class="legenda-fixa" role="group" aria-label="Legenda">
+        <span class="item"><i style="background:var(--nd)"></i>Não duradouros</span>
+        <span class="item"><i style="background:var(--du)"></i>Duradouros</span>
+      </div>
+      <div class="pesquisa">
+        <label for="busca-bolhas" class="so-leitor">Pesquisar categoria de consumo</label>
+        <input id="busca-bolhas" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false"
+               aria-controls="lista-busca-bolhas" autocomplete="off" spellcheck="false" placeholder="Pesquisar categoria…">
+        <ul id="lista-busca-bolhas" role="listbox" hidden></ul>
+      </div>
       <div id="quadrante-bolhas" class="quadrante-detalhe" aria-live="polite"></div>
+      <p class="aux">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p>
+      <div class="spark-mini" id="spark-bolhas">
+        <div class="sm-topo">
+          <span class="sm-rotulo"><span id="sb-rotulo">Consumo total</span><small id="sb-nota"></small></span>
+          <span class="sm-valor" id="sb-valor">—</span>
+        </div>
+        <svg id="sb-svg" role="img" aria-label="Evolução do consumo das famílias de 1995 a 2024"></svg>
+        <div class="sm-meta" id="sb-meta"></div>
+      </div>
     </div>
-    <div class="grafico">
+    <div class="grafico com-texto">
+      <!-- Com / sem inflação (preços correntes × IPC): canto direito do gráfico -->
+      <div class="alternador-precos no-canto" role="group" aria-label="Valores com ou sem inflação">
+        <div class="ap-nota" aria-live="polite"></div>
+        <div class="ap-botoes">
+          <button type="button" data-precos="correntes" aria-pressed="true">Com inflação</button>
+          <button type="button" data-precos="constantes" aria-pressed="false">Sem inflação</button>
+        </div>
+      </div>
       <div class="yr" id="ano-bolhas"></div>
       <svg id="svg-bolhas"></svg>
     </div>
   </div></section>
 
-<!-- ===================== CONEXÃO + TREEMAP IDF 2022 (EURO) ===================== -->
-  <section class="idf-heatmap-sec" id="idf-2022" aria-labelledby="titulo-idf-2022"><div class="stage">
+  <!-- ===================== TREEMAP IDF 2022 (EURO) ===================== -->
+  <section class="idf-heatmap-sec" id="idf-2022" aria-labelledby="titulo-idf-2022"><div class="stage painel com-titulo">
+    <h2 class="titulo-grafico" id="titulo-idf-2022">Como são distribuídos esses custos, com mais detalhes?</h2>
     <div class="lado">
-      <p class="idf-conexao">Como são distribuídos esses custos, com mais detalhes?</p>
-      <h2 id="titulo-idf-2022">Despesa por agregado — Despesa total anual média por subclasse</h2>
       <span class="badge-ano-2022" title="Ano de referência em destaque">Ano 2022 · IDF 2022/2023</span>
-
-      <label class="idf-escolha">
-        <span>Categoria</span>
-        <select id="idf-categoria" aria-label="Escolher a categoria de despesa"></select>
-      </label>
-
+      <div class="legenda-fixa" id="idf-legenda" role="group" aria-label="Legenda"></div>
+      <div class="pesquisa">
+        <label for="busca-idf" class="so-leitor">Pesquisar categoria de despesa</label>
+        <input id="busca-idf" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false"
+               aria-controls="lista-busca-idf" autocomplete="off" spellcheck="false" placeholder="Pesquisar categoria…">
+        <ul id="lista-busca-idf" role="listbox" hidden></ul>
+      </div>
       <div id="idf-resumo-2022" class="idf-resumo-2022 quadrante-detalhe" aria-live="polite"></div>
+      <p class="aux">Despesa total anual média por agregado familiar, por categoria e subclasse (Inquérito às Despesas das Famílias 2022/2023). A área de cada bloco é proporcional ao valor em euros: escolha uma categoria para a ver ao pormenor e clique num bloco para o isolar.</p>
+      <div class="spark-mini" id="spark-idf">
+        <div class="sm-topo">
+          <span class="sm-rotulo"><span id="st-rotulo">Consumo nacional</span><small id="st-nota"></small></span>
+          <span class="sm-valor" id="st-valor">—</span>
+        </div>
+        <svg id="st-svg" role="img" aria-label="Evolução do consumo das famílias de 1995 a 2024, com 2022 em destaque"></svg>
+        <div class="sm-meta" id="st-meta"></div>
+      </div>
     </div>
     <div class="grafico">
       <svg id="svg-heatmap-idf2022" role="img" aria-label="Treemap em euros da despesa anual média por agregado em 2022"></svg>
-    </div>
-  </div></section>
-
-  <!-- ===================== SALÁRIO MÍNIMO ===================== -->
-  <section class="chap" data-grafico="linha"><div class="stage">
-    <div class="lado">
-      <h2>E o salário mínimo acompanhou?</h2>
-      <span class="badge-fonte" title="Fonte dos dados deste gráfico">inserir fonte que é utilizada em cada gráfico</span>
-      <p class="aux">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p>
-      <div id="quadrante-salario" class="quadrante-detalhe" aria-live="polite"></div>
-    </div>
-    <div class="grafico">
-      <div class="yr" id="ano-linha"></div>
-      <svg id="svg-linha"></svg>
     </div>
   </div></section>
 
