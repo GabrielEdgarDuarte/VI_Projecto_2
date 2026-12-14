@@ -580,7 +580,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
           formatarEuros(valor),
           `${nomeDoGrupo(categoriaSelecionada)} ·
            ${formatarPercent(valor / total)} do consumo total (${formatarEuros(total)}).
-           Clique novamente para limpar.`,
+           Clique no gráfico para limpar a seleção.`,
           ""
         );
       } else {
@@ -613,7 +613,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
         formatarEuros(val),
         `${formatarPercent(val / linhaBarras.total)} do consumo total
          (${formatarEuros(linhaBarras.total)}).
-         Clique novamente para limpar.`,
+         Clique no gráfico para limpar a seleção.`,
         ""
       );
     } else {
@@ -652,7 +652,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
         <div class="qd-meta">
           ${nomeDoGrupo(categoriaSelecionada)} ·
           ${formatarPercent(valor / total)} do total (${formatarEuros(total)}).
-          Clique de novo para limpar.
+          Clique no gráfico para limpar a seleção.
         </div>
         ${notaPrecosBolhas()}
       `);
@@ -666,7 +666,7 @@ function iniciar(dadosCategorias, dadosDuradouros, dadosSalario, dadosIDF2022, d
         <div class="qd-destaque">Total: ${formatarEuros(total)}</div>
         <div class="qd-meta">
           Maior peso em ${ano}: ${NOMES_CURTOS[top]} (${formatarPercent(linha[top] / total)}).
-          Clique numa bolha para isolar.
+          Clique numa bolha para isolar e ver os detalhes.
         </div>
         ${notaPrecosBolhas()}
       `);
