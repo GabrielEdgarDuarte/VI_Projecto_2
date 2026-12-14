@@ -1330,7 +1330,10 @@ svg text {
   --e2: clamp(14px, 3vh, 32px);
   gap: 0;
   padding: 40px 55px 0 0;
-  overflow: visible;
+  /* se o conteúdo não couber (zoom, ecrãs baixos), a coluna faz scroll em vez de cortar */
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .painel .lado > .legenda,
@@ -1397,13 +1400,11 @@ svg text {
 }
 
 /* ecrãs mais altos*/
+/* ecrãs baixos ou com zoom: compacta o espaço, mas nunca corta o texto */
 @media (max-height: 820px) {
   .painel .lado > p.aux {
-    display: -webkit-box;
-    -webkit-line-clamp: 4;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
     font-size: .76rem;
+    line-height: 1.5;
   }
   .painel .spark-mini svg {
     aspect-ratio: 320 / 46;
@@ -1411,11 +1412,11 @@ svg text {
 }
 
 @media (max-height: 700px) {
-  .painel .lado > p.aux {
-    -webkit-line-clamp: 3;
+  .painel .lado {
+    padding-top: 16px;
   }
-  .painel .sm-meta {
-    display: none;
+  .painel .lado > .quadrante-detalhe {
+    min-height: 0;
   }
 }
 
